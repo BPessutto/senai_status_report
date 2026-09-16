@@ -190,7 +190,7 @@
   // ocupação do mês (planejada x registrada, meta de 144h), comparação
   // planejado x registrado (semana e mês), banco de horas de deslocamento e
   // alertas de prazo (1º apontamento, encerramento, fases furadas).
-  function computeConsultorMetrics(consultorId, todasAssessorias, colaboracoesTodas, compensacoesTodas, hoje){
+  function computeConsultorMetrics(consultorId, todasAssessorias, colaboracoesTodas, compensacoesTodas, diagnosticosTodas, hoje){
     const colaboracaoIds = new Set((colaboracoesTodas || []).filter(c => c.colaborador_id === consultorId).map(c => c.assessoria_id));
     // Owner OU consultor vinculado — não só owner, senão o consultor
     // convidado nunca apareceria com atividade/ocupação/banco de horas.
@@ -225,6 +225,8 @@
     }
 
     let planejadoMes = 0, registradoMes = 0, planejadoSemana = 0, registradoSemana = 0;
+    // Planejado: só assessorias ativas — planejamento operacional some ao
+    // arquivar, de propósito (é trabalho futuro de uma assessoria encerrada).
     ativas.forEach(a => {
       const d = a.data || {};
       (d.visitasPlanejadas || []).forEach(p => {
@@ -232,11 +234,33 @@
         if (p.dataISO && p.dataISO.slice(0, 7) === mesAtual) planejadoMes += h;
         if (p.dataISO >= semanaInicio && p.dataISO <= semanaFim) planejadoSemana += h;
       });
+    });
+    // Realizado: ativas E arquivadas (doConsultor) — arquivar uma assessoria
+    // nunca pode apagar retroativamente horas que já foram realizadas nela.
+    doConsultor.forEach(a => {
+      const d = a.data || {};
       (d.visitas || []).forEach(v => {
         const h = fatiaDoConsultor(a, v, consultorId);
         if (v.dataISO && v.dataISO.slice(0, 7) === mesAtual) registradoMes += h;
         if (v.dataISO >= semanaInicio && v.dataISO <= semanaFim) registradoSemana += h;
       });
+    });
+    // Diagnóstico entra na mesma meta de alocação: ativo é planejado,
+    // consolidado é realizado — nunca os dois ao mesmo tempo, porque status é
+    // um campo único (if/else if). Sempre por data_inicio, nunca
+    // consolidado_em, senão a hora mudaria de mês/semana só por ter sido
+    // consolidada, em vez de ficar no período em que o diagnóstico ocorreu.
+    (diagnosticosTodas || []).filter(dg => dg.owner_id === consultorId).forEach(dg => {
+      const h = Number(dg.horas || 0);
+      const noMes = dg.data_inicio && dg.data_inicio.slice(0, 7) === mesAtual;
+      const naSemana = dg.data_inicio >= semanaInicio && dg.data_inicio <= semanaFim;
+      if (dg.status === 'ativo') {
+        if (noMes) planejadoMes += h;
+        if (naSemana) planejadoSemana += h;
+      } else if (dg.status === 'consolidado') {
+        if (noMes) registradoMes += h;
+        if (naSemana) registradoSemana += h;
+      }
     });
 
     const ocupacaoPlanejada = round1((planejadoMes / OCUPACAO_META_MENSAL) * 100);
@@ -392,11 +416,17 @@
       .select('id,owner_id,nome,cliente_nome,ativo,data,data_contratacao,prazo_encerramento_manual');
     const { data: compensacoes } = await sb.from('compensacoes').select('owner_id,data_iso,horas');
     const { data: colaboracoes } = await sb.from('assessoria_colaboradores').select('assessoria_id,colaborador_id');
+    // Diagnóstico entra na meta de alocação (ativo=planejado, consolidado=
+    // realizado) — busca única de todos os consultores, igual compensações/
+    // colaborações acima; computeConsultorMetrics filtra por owner_id.
+    const { data: diagnosticos } = await sb.from('atividades_consultor')
+      .select('owner_id,status,data_inicio,horas')
+      .eq('tipo', 'diagnostico');
     const hoje = todayISO();
 
     grid.innerHTML = '';
     consultores.forEach(consultor => {
-      const m = computeConsultorMetrics(consultor.id, assessorias || [], colaboracoes || [], compensacoes || [], hoje);
+      const m = computeConsultorMetrics(consultor.id, assessorias || [], colaboracoes || [], compensacoes || [], diagnosticos || [], hoje);
       grid.appendChild(renderCard(consultor, m));
     });
   }
