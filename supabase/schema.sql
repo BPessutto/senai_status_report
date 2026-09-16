@@ -909,6 +909,29 @@ create policy "atividades_consultor: gestor select"
 -- Apoio: nenhuma policy aqui — zero acesso, nem leitura. Diagnóstico e
 -- Prospecção não têm nada a ver com a fila de lançamentos do SGSET.
 
+-- ============================================================
+-- Diagnóstico: consolidação/arquivamento (sem apagar registros)
+--
+-- status discrimina 'ativo' (aparece na listagem principal e no
+-- calendário) de 'consolidado' (só na seção "Diagnósticos arquivados" de
+-- painel.html, somente leitura). Coluna vive na tabela toda (compartilhada
+-- com 'prospeccao'), mas hoje só o fluxo de diagnóstico grava/lê essas
+-- colunas — prospecção nasce e permanece 'ativo' sem que nada a consulte.
+--
+-- Nenhuma policy de RLS nova: consolidar é um update comum no próprio
+-- registro, já coberto por "atividades_consultor: owner update" acima.
+-- ============================================================
+alter table public.atividades_consultor
+  add column if not exists status text not null default 'ativo',
+  add column if not exists consolidado_em timestamptz,
+  add column if not exists consolidado_por uuid references auth.users(id) on delete set null;
+
+alter table public.atividades_consultor drop constraint if exists atividades_consultor_status_chk;
+alter table public.atividades_consultor add constraint atividades_consultor_status_chk
+  check (status in ('ativo','consolidado'));
+
+create index if not exists atividades_consultor_status_idx on public.atividades_consultor (status);
+
 commit;
 
 -- Fim do schema.

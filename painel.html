@@ -73,7 +73,7 @@
   .diag-table-head{display:grid;grid-template-columns:1.2fr .65fr .8fr .8fr .55fr 2fr .95fr;gap:12px;padding:0 12px;font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.4px;color:var(--muted)}
   .diag-row{display:grid;grid-template-columns:1.2fr .65fr .8fr .8fr .55fr 2fr .95fr;gap:12px;align-items:center;background:#fbfcfe;border:1px solid var(--border);border-radius:8px;padding:10px 12px}
   .diag-cell-desc{font-size:12.5px;color:var(--text);overflow-wrap:anywhere}
-  .diag-cell-actions{display:flex;gap:10px;justify-content:flex-end}
+  .diag-cell-actions{display:flex;gap:10px;flex-wrap:wrap;justify-content:flex-end}
 
   @media(max-width:820px){
     .diag-table-head{display:none}
@@ -109,8 +109,15 @@
   <div id="empty-state" class="empty-state hidden"></div>
 
   <div class="card hidden" id="diagnosticos-card">
-    <div class="card-title"><span>Diagnósticos</span></div>
+    <div class="card-title">
+      <span>Diagnósticos</span>
+      <button type="button" class="link-btn" id="btn-toggle-diag-arquivados">Ver arquivados</button>
+    </div>
     <div id="diagnosticos-list"></div>
+    <div id="diagnosticos-arquivados-wrap" class="hidden" style="margin-top:16px">
+      <div class="banco-note-title">Diagnósticos arquivados</div>
+      <div id="diagnosticos-arquivados-list"></div>
+    </div>
   </div>
 
   <div class="card hidden" id="calendario-card">
@@ -267,6 +274,8 @@
   // escrita), por isso toda ação de criar/editar/excluir é condicionada a
   // !isGestorUser tanto na renderização quanto no envio do formulário.
   let diagnosticos = [];
+  let diagnosticosArquivados = [];
+  let diagnosticosArquivadosAbertos = false;
   let editingDiagnosticoId = null;
   const PROGRAMA_LABEL = { BP: 'Brasil + Produtivo', MOVER: 'MOVER – HandsOn', JTD: 'Jornada de Transformação Digital' };
 
@@ -488,9 +497,11 @@
 
     const temColaboracao = data.some(r => r.owner_id !== effectiveUserId);
     const calendarioCard = document.getElementById('calendario-card');
-    // diagnosticos.length entra aqui pra o calendário aparecer mesmo pra
-    // quem não tem (ou ainda não tem) nenhuma assessoria, só diagnóstico.
-    if ((isOwnerOfSomething || temColaboracao || diagnosticos.length) && !mostrarArquivadas) {
+    // diagnosticos.length/diagnosticosArquivados.length entram aqui pra o
+    // calendário aparecer mesmo pra quem não tem (ou ainda não tem) nenhuma
+    // assessoria, só diagnóstico — inclui consolidado pra não sumir o card
+    // de quem só tem diagnósticos já arquivados.
+    if ((isOwnerOfSomething || temColaboracao || diagnosticos.length || diagnosticosArquivados.length) && !mostrarArquivadas) {
       ownedAssessoriasSorted = ativas
         .filter(r => r.owner_id === effectiveUserId)
         .sort((a,b) => String(a.created_at).localeCompare(String(b.created_at)));
@@ -521,6 +532,29 @@
     return `<span class="badge" style="color:var(--navy);background:#eef1f5" title="${escapeAttr(rotulo)}">${escapeAttr(programa)}</span>`;
   }
 
+  // Usado pelo calendário (bolinha + tooltip do dia e painel de clique) —
+  // diagnóstico consolidado continua aparecendo ali, só ganha as duas linhas
+  // extras de status; texto de ativo fica idêntico ao de antes.
+  function diagDetalheTexto(dg){
+    return [
+      'Diagnóstico',
+      `Empresa: ${dg.empresa_nome}`,
+      `Programa: ${PROGRAMA_LABEL[dg.programa] || dg.programa}`,
+      `Proposta: ${dg.proposta || '—'}`,
+      `Horas: ${dg.horas}h`,
+      dg.descricao ? `Descrição: ${dg.descricao}` : null,
+      dg.status === 'consolidado' ? 'Status: Consolidado' : null,
+      (dg.status === 'consolidado' && dg.consolidado_em) ? `Consolidado em: ${fmtDateBR(dg.consolidado_em.slice(0, 10))}` : null
+    ].filter(Boolean).join('\n');
+  }
+
+  // Diagnósticos do calendário incluem ativos E consolidados de propósito —
+  // consolidar arquiva da listagem principal, mas não deve apagar o
+  // histórico visual do dia no calendário (ver regra em cima).
+  function diagnosticosDoDia(iso){
+    return [...diagnosticos, ...diagnosticosArquivados].filter(dg => dg.data_inicio === iso);
+  }
+
   function renderDiagnosticoRow(d){
     const podeEditar = !isGestorUser;
     const descricaoResumo = d.descricao
@@ -536,8 +570,26 @@
         <div data-label="Descrição" class="diag-cell-desc" title="${escapeAttr(d.descricao || '')}">${escapeAttr(descricaoResumo)}</div>
         <div data-label="Ação" class="diag-cell-actions">
           ${podeEditar ? `<button type="button" class="link-btn" data-editar-diag="${d.id}">Editar</button>
+          <button type="button" class="link-btn" data-consolidar-diag="${d.id}">Consolidar</button>
           <button type="button" class="link-btn link-btn-danger" data-excluir-diag="${d.id}">Excluir</button>` : ''}
         </div>
+      </div>
+    `;
+  }
+
+  function renderDiagnosticoArquivadoRow(d){
+    const descricaoResumo = d.descricao
+      ? (d.descricao.length > 80 ? d.descricao.slice(0, 80) + '…' : d.descricao)
+      : '—';
+    return `
+      <div class="diag-row">
+        <div data-label="Empresa"><strong>${escapeAttr(d.empresa_nome)}</strong></div>
+        <div data-label="Programa">${programaBadgeHtml(d.programa)}</div>
+        <div data-label="Proposta">${escapeAttr(d.proposta || '—')}</div>
+        <div data-label="Data">${fmtDateBR(d.data_inicio)}</div>
+        <div data-label="Horas">${d.horas}h</div>
+        <div data-label="Descrição" class="diag-cell-desc" title="${escapeAttr(d.descricao || '')}">${escapeAttr(descricaoResumo)}</div>
+        <div data-label="Consolidado em">${d.consolidado_em ? fmtDateBR(d.consolidado_em.slice(0, 10)) : '—'}</div>
       </div>
     `;
   }
@@ -546,22 +598,48 @@
     const wrap = document.getElementById('diagnosticos-list');
     document.getElementById('diagnosticos-card').classList.remove('hidden');
     if (!diagnosticos.length) {
-      wrap.innerHTML = '<div class="empty-state" style="padding:18px 10px">Nenhum diagnóstico registrado ainda.</div>';
+      wrap.innerHTML = '<div class="empty-state" style="padding:18px 10px">Nenhum diagnóstico ativo no momento.</div>';
+    } else {
+      const header = `
+        <div class="diag-table-head">
+          <div>Empresa</div><div>Programa</div><div>Proposta</div><div>Data</div><div>Horas</div><div>Descrição</div><div></div>
+        </div>`;
+      wrap.innerHTML = `<div class="diag-table">${header}${diagnosticos.map(renderDiagnosticoRow).join('')}</div>`;
+      if (!isGestorUser) {
+        wrap.querySelectorAll('[data-editar-diag]').forEach(btn => {
+          btn.addEventListener('click', () => openDiagnosticoModal(diagnosticos.find(d => d.id === btn.dataset.editarDiag)));
+        });
+        wrap.querySelectorAll('[data-consolidar-diag]').forEach(btn => {
+          btn.addEventListener('click', () => consolidarDiagnostico(btn.dataset.consolidarDiag));
+        });
+        wrap.querySelectorAll('[data-excluir-diag]').forEach(btn => {
+          btn.addEventListener('click', () => excluirDiagnostico(btn.dataset.excluirDiag));
+        });
+      }
+    }
+    renderDiagnosticosArquivados();
+  }
+
+  // Arquivados: só leitura nesta primeira versão — sem Editar/Excluir/Reabrir,
+  // por isso não há wiring de botão nenhum aqui (diferente de renderDiagnosticos).
+  function renderDiagnosticosArquivados(){
+    const toggleBtn = document.getElementById('btn-toggle-diag-arquivados');
+    const section = document.getElementById('diagnosticos-arquivados-wrap');
+    toggleBtn.textContent = diagnosticosArquivadosAbertos
+      ? '‹ Ocultar arquivados'
+      : `Ver arquivados (${diagnosticosArquivados.length})`;
+    section.classList.toggle('hidden', !diagnosticosArquivadosAbertos);
+    if (!diagnosticosArquivadosAbertos) return;
+    const wrap = document.getElementById('diagnosticos-arquivados-list');
+    if (!diagnosticosArquivados.length) {
+      wrap.innerHTML = '<div class="empty-state" style="padding:18px 10px">Nenhum diagnóstico arquivado ainda.</div>';
       return;
     }
     const header = `
       <div class="diag-table-head">
-        <div>Empresa</div><div>Programa</div><div>Proposta</div><div>Data</div><div>Horas</div><div>Descrição</div><div></div>
+        <div>Empresa</div><div>Programa</div><div>Proposta</div><div>Data</div><div>Horas</div><div>Descrição</div><div>Consolidado em</div>
       </div>`;
-    wrap.innerHTML = `<div class="diag-table">${header}${diagnosticos.map(renderDiagnosticoRow).join('')}</div>`;
-    if (!isGestorUser) {
-      wrap.querySelectorAll('[data-editar-diag]').forEach(btn => {
-        btn.addEventListener('click', () => openDiagnosticoModal(diagnosticos.find(d => d.id === btn.dataset.editarDiag)));
-      });
-      wrap.querySelectorAll('[data-excluir-diag]').forEach(btn => {
-        btn.addEventListener('click', () => excluirDiagnostico(btn.dataset.excluirDiag));
-      });
-    }
+    wrap.innerHTML = `<div class="diag-table">${header}${diagnosticosArquivados.map(renderDiagnosticoArquivadoRow).join('')}</div>`;
   }
 
   async function loadDiagnosticos(){
@@ -575,7 +653,11 @@
       document.getElementById('diagnosticos-list').innerHTML = `<div class="error-box">Não foi possível carregar os diagnósticos: ${escapeAttr(error.message)}</div>`;
       return;
     }
-    diagnosticos = data || [];
+    const todos = data || [];
+    // Linhas antigas (anteriores à coluna) já chegam com status='ativo' via
+    // default de coluna no banco — não precisa de fallback aqui.
+    diagnosticos = todos.filter(d => d.status !== 'consolidado');
+    diagnosticosArquivados = todos.filter(d => d.status === 'consolidado');
     renderDiagnosticos();
   }
 
@@ -620,6 +702,39 @@
     // bolinhas — precisa da lista de diagnósticos já atualizada antes.
     await loadDiagnosticos();
     await loadAssessorias();
+  }
+
+  async function consolidarDiagnostico(id){
+    if (isGestorUser) return;
+    const d = diagnosticos.find(x => x.id === id);
+    if (!d) return;
+    const confirmado = await showActionPanel({
+      title: 'Consolidar diagnóstico?',
+      subtitle: `"${escapeAttr(d.empresa_nome)}" · ${fmtDateBR(d.data_inicio)} · ${d.horas}h — sai da lista ativa e do calendário, mas continua disponível em "Diagnósticos arquivados" (somente leitura). Não é excluído.`,
+      actions: [
+        { label: 'Consolidar', style: 'primary', value: 'sim' },
+        { label: 'Cancelar', style: 'ghost', value: 'nao' }
+      ]
+    });
+    if (!confirmado || confirmado.action !== 'sim') return;
+    const consolidado_em = new Date().toISOString();
+    const { data: atualizado, error } = await sb.from('atividades_consultor')
+      .update({ status: 'consolidado', consolidado_em, consolidado_por: session.user.id })
+      .eq('id', id)
+      .select()
+      .maybeSingle();
+    if (error) { alert('Não foi possível consolidar: ' + error.message); return; }
+    // Atualização local em vez de recarregar do banco: já sabemos o resultado
+    // e evitamos um round-trip extra — "sem reload completo" pedido no fluxo.
+    diagnosticos = diagnosticos.filter(x => x.id !== id);
+    diagnosticosArquivados = [atualizado || { ...d, status: 'consolidado', consolidado_em, consolidado_por: session.user.id }, ...diagnosticosArquivados];
+    renderDiagnosticos();
+    // A bolinha do dia no calendário lê o array `diagnosticos` global, que já
+    // não tem mais este item — só precisa redesenhar, sem refazer a consulta
+    // de assessorias/compensações/feriados.
+    if (!document.getElementById('calendario-card').classList.contains('hidden')) {
+      renderCalendario();
+    }
   }
 
   // ============================================================
@@ -789,18 +904,12 @@
       }
       // Diagnóstico é um marcador à parte (bolinha), nunca troca a cor de
       // fundo já decidida acima — por isso vem depois e só soma ao título,
-      // em vez de entrar na cadeia if/else de cima.
-      const diagHoje = diagnosticos.filter(dg => dg.data_inicio === iso);
+      // em vez de entrar na cadeia if/else de cima. Ativo e consolidado
+      // aparecem juntos aqui de propósito (ver diagnosticosDoDia).
+      const diagHoje = diagnosticosDoDia(iso);
       if (diagHoje.length) {
         cls += ' cal-has-diag';
-        const diagTitle = diagHoje.map(dg => [
-          'Diagnóstico',
-          `Empresa: ${dg.empresa_nome}`,
-          `Programa: ${PROGRAMA_LABEL[dg.programa] || dg.programa}`,
-          `Proposta: ${dg.proposta || '—'}`,
-          `Horas: ${dg.horas}h`,
-          dg.descricao ? `Descrição: ${dg.descricao}` : null
-        ].filter(Boolean).join('\n')).join('\n\n');
+        const diagTitle = diagHoje.map(diagDetalheTexto).join('\n\n');
         title = title ? `${title}\n\n${diagTitle}` : diagTitle;
       }
       return `<div class="${cls}" ${style} data-date="${iso}" data-clickable role="button" tabindex="0" title="${escapeAttr(title)}">${d}</div>`;
@@ -819,7 +928,7 @@
       + `<span><i style="background:var(--compbg)"></i>Compensação</span>`
       + `<span><i style="background:#fef3c7"></i>Feriado</span>`
       + ((arquivadasParaCalendario.length || colaboracaoArquivadasParaCalendario.length) ? `<span><i style="background:#e2e8f0"></i>Encerrada (arquivada)</span>` : '')
-      + (diagnosticos.length ? `<span><i style="background:#0d9488;border-radius:50%"></i>Diagnóstico</span>` : '');
+      + ((diagnosticos.length || diagnosticosArquivados.length) ? `<span><i style="background:#0d9488;border-radius:50%"></i>Diagnóstico</span>` : '');
     const meses = document.getElementById('calendario-meses');
     let html = '';
     for (let m = 0; m < 12; m++) html += renderMesConsolidado(calendarYear, m);
@@ -947,18 +1056,14 @@
     // já retornou; isso evita duas ações concorrentes pro mesmo clique. A
     // bolinha e o tooltip continuam mostrando o diagnóstico nesses dias
     // mesmo assim — só o clique-detalhe prioriza o item com ação associada.
-    const diagHoje = diagnosticos.filter(dg => dg.data_inicio === iso);
+    // Ativo e consolidado aparecem juntos (diagnosticosDoDia); o painel é
+    // sempre somente "Fechar" pra diagnóstico, nunca oferece editar/excluir/
+    // consolidar aqui — vale igual pros dois status.
+    const diagHoje = diagnosticosDoDia(iso);
     if (diagHoje.length) {
       await showActionPanel({
         title: fmtDateBR(iso),
-        subtitle: diagHoje.map(dg => [
-          'Diagnóstico',
-          `Empresa: ${dg.empresa_nome}`,
-          `Programa: ${PROGRAMA_LABEL[dg.programa] || dg.programa}`,
-          `Proposta: ${dg.proposta || '—'}`,
-          `Horas: ${dg.horas}h`,
-          dg.descricao ? `Descrição: ${dg.descricao}` : null
-        ].filter(Boolean).join('\n')).join('\n\n'),
+        subtitle: diagHoje.map(diagDetalheTexto).join('\n\n'),
         actions: [{ label:'Fechar', style:'ghost' }]
       });
       return;
@@ -1170,6 +1275,10 @@
 
   document.getElementById('btn-diagnostico').addEventListener('click', () => openDiagnosticoModal(null));
   document.getElementById('btn-cancelar-diagnostico').addEventListener('click', closeDiagnosticoModal);
+  document.getElementById('btn-toggle-diag-arquivados').addEventListener('click', () => {
+    diagnosticosArquivadosAbertos = !diagnosticosArquivadosAbertos;
+    renderDiagnosticosArquivados();
+  });
   document.querySelectorAll('[data-horas-quick]').forEach(btn => {
     btn.addEventListener('click', () => { document.getElementById('diag-horas').value = btn.dataset.horasQuick; });
   });
