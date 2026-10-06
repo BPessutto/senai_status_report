@@ -1540,7 +1540,7 @@ function renderPlanejamento(){
     ? `<span class="plan-alert">⚠ ${diff > 0 ? `Faltam ${diff}h ainda sem nenhuma data marcada` : `Total planejado + realizado passa ${Math.abs(diff)}h do previsto`}</span>`
     : '';
   document.getElementById('plan-summary').innerHTML =
-    `Realizado: <strong>${totalReal}h</strong> · Planejado (ainda não realizado): <strong>${totalPendente}h</strong> em ${pendentes.length} visita(s) · Previsto: <strong>${state.totalPrevisto}h</strong>${alertHtml}`;
+    `Realizado: <strong>${totalReal}h</strong> · Planejado: <strong>${totalPendente}h</strong> em ${pendentes.length} visita(s) · A planejar: <strong>${Math.max(0, diff)}h</strong> · Total contratado: <strong>${state.totalPrevisto}h</strong>${alertHtml}`;
 }
 
 async function reagendarEntrada(entrada, deISO){
