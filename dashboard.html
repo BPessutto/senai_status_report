@@ -638,7 +638,7 @@ h1{margin:0;font-size:22px;font-weight:800}
 <script type="module">
 import { sb } from './js/supabase-client.js';
 import { requireSession, logout } from './js/session.js';
-import { STAGE_DEFINITIONS, PROJECT_SCHEMA_VERSION, applyPorteHours, computeFasePrevisoes, PRAZO_APONTAMENTO_DIAS, PRAZO_ENCERRAMENTO_DIAS, PROGRAM_CONFIG, defaultStateMover } from './js/stage-template.js';
+import { STAGE_DEFINITIONS, PROJECT_SCHEMA_VERSION, applyPorteHours, computeFasePrevisoes, PRAZO_APONTAMENTO_DIAS, PRAZO_ENCERRAMENTO_DIAS, PROGRAM_CONFIG, defaultStateMover, moverTemDadosLegados } from './js/stage-template.js';
 import { WEEKDAY_LABELS, MONTH_NAMES, todayISO, fmtDateBR, buildMonthGrid, parseBRDateToISO, nationalHolidayMap, addDaysISO, diffDaysISO } from './js/calendar-utils.js';
 import { showActionPanel } from './js/action-panel.js';
 
@@ -724,6 +724,8 @@ function escapeAttr(str){
     .replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
 }
 function etapaObj(id){ return state.etapas.find(e => e.id === id); }
+// Título sem o prefixo ("Fase 01 — Diagnóstico" -> "Diagnóstico"; "T3 — Maturidade 4.0 — Medição Inicial" -> "Maturidade 4.0 — Medição Inicial").
+function etapaTitulo(e){ return e.nome.split('— ').slice(1).join('— ') || e.nome; }
 function etapaLabel(id){
   const e = etapaObj(id);
   return e ? e.curto : id;
@@ -782,16 +784,20 @@ function stageTemplateAtivo(){
   const programa = assessoriaRow.programa || 'BP';
   if(programa !== 'MOVER') return STAGE_DEFINITIONS;
   const carga = assessoriaRow.carga_contratada;
-  // MOVER ainda não configurado (ETAPA 2 — carga escolhida depois, dentro
-  // da própria assessoria): F01-F04 com horas zeradas, nunca 200h por
-  // padrão. Ids/nomes são idênticos nas três modalidades, então a 200 serve
-  // só de fonte deles aqui, nunca das horas.
+  // MOVER com visitas realizadas apontadas nas antigas F01-F04: mantém o
+  // modelo antigo (sem redistribuir horas históricas por T1-T9 sem critério).
+  // Ver moverTemDadosLegados() em stage-template.js.
+  const grupo = moverTemDadosLegados(state) ? PROGRAM_CONFIG.MOVER.modalidadesLegado : PROGRAM_CONFIG.MOVER.modalidades;
+  // MOVER ainda não configurado (carga escolhida depois, dentro da própria
+  // assessoria): T1-T9 com horas zeradas, nunca 200h por padrão. Ids/nomes/
+  // entregáveis são idênticos nas três modalidades, então a 200 serve só de
+  // fonte deles aqui, nunca das horas.
   if(carga === null || carga === undefined){
-    return PROGRAM_CONFIG.MOVER.modalidades[200].etapas.map(e => ({ ...e, prev: 0, entregaveis: [] }));
+    return grupo[200].etapas.map(e => ({ ...e, prev: 0, entregaveis: (e.entregaveis || []).map(d => ({ ...d })) }));
   }
-  const modalidade = PROGRAM_CONFIG.MOVER.modalidades[carga];
+  const modalidade = grupo[carga];
   if(!modalidade) throw new Error(`Assessoria MOVER com carga_contratada inválida: ${carga}`);
-  return modalidade.etapas.map(e => ({ ...e, entregaveis: [] }));
+  return modalidade.etapas.map(e => ({ ...e, entregaveis: (e.entregaveis || []).map(d => ({ ...d })) }));
 }
 
 // MOVER "ainda não configurado" (carga_contratada null/undefined) precisa
@@ -817,7 +823,7 @@ function moverPossuiApontamentoReal(){
   return temVisitaRealizada || temHorasReaisEmAlgumaFase;
 }
 
-// Atualiza só o que depende da carga (horas previstas de F01-F04 e o total),
+// Atualiza só o que depende da carga (horas previstas de T1-T9 e o total),
 // preservando o resto do state intacto — visitasPlanejadas, participantes,
 // deslocamentos, printSettings etc. defaultStateMover(carga) é usado só como
 // fonte das horas de cada fase (nunca duplicadas manualmente aqui), tanto
@@ -873,7 +879,7 @@ function ensureProjectSchema(){
     const entregaveis = hasSavedDeliverables
       ? oldDeliverables.map(saved => ({...saved, locked:false, required:saved.required !== false, done:Boolean(saved.done)}))
       : def.entregaveis.map(base => ({...base, locked:false, done:false}));
-    if(previousVersion >= 3 && def.id === 'T2'){
+    if(previousVersion >= 3 && def.id === 'T2' && programaEhBP()){
       oldDeliverables.filter(d => d.tool && !d.locked && !entregaveis.some(x => x.id === d.id)).forEach(d => entregaveis.push({...d}));
     }
     return {
@@ -954,7 +960,7 @@ function renderKPIs(){
   const curId = currentEtapaId();
   const curEtapa = etapaObj(curId);
   document.getElementById('kpi-etapa-atual').textContent = curEtapa ? curEtapa.curto : curId;
-  document.getElementById('kpi-etapa-nome').textContent = curEtapa ? curEtapa.nome.split('— ')[1] : '';
+  document.getElementById('kpi-etapa-nome').textContent = curEtapa ? etapaTitulo(curEtapa) : '';
 
   const lv = lastVisit();
   // Prioriza o status atual da etapa em foco (que já reflete a conclusão
@@ -1043,15 +1049,15 @@ function renderEtapas(){
           </div>
           <div class="stage-actions">
             <button type="button" class="stage-action" aria-expanded="${expanded}" onclick="toggleStageDetails('${e.id}')"><span class="chevron">›</span>${expanded ? 'Recolher entregáveis' : 'Ver entregáveis'}</button>
-            ${isOwner ? `<button type="button" class="stage-action" onclick="adjustStageHours('${e.id}')">⚙ Ajustar carga horária</button>` : ''}
+            ${(isOwner && !programaEhMover()) ? `<button type="button" class="stage-action" onclick="adjustStageHours('${e.id}')">⚙ Ajustar carga horária</button>` : ''}
           </div>
           <div class="deliverables-panel${expanded ? '' : ' hidden'}">
             <div class="deliverables-head">
               <strong>Entregáveis da ${escapeHtml(e.curto)}</strong>
-              ${(isOwner && e.id === 'T2') ? `<button type="button" class="stage-action" onclick="addTool('${e.id}')" ${toolCount >= 10 ? 'disabled title="Limite de 10 ferramentas atingido"' : ''}>+ Adicionar ferramenta</button>` : ''}
+              ${(isOwner && programaEhBP() && e.id === 'T2') ? `<button type="button" class="stage-action" onclick="addTool('${e.id}')" ${toolCount >= 10 ? 'disabled title="Limite de 10 ferramentas atingido"' : ''}>+ Adicionar ferramenta</button>` : ''}
             </div>
             <div class="deliverable-list">${stats.items.map(d => renderDeliverableItem(e.id,d)).join('')}</div>
-            ${e.id === 'T2' ? '<div class="stage-note">Os itens 3.8.1 (MFV) e 3.8.2 (GD) iniciam como obrigatórios, mas podem ser editados, alterados para opcionais ou removidos. É possível incluir ferramentas adicionais até o item 3.8.10.</div>' : ''}
+            ${(programaEhBP() && e.id === 'T2') ? '<div class="stage-note">Os itens 3.8.1 (MFV) e 3.8.2 (GD) iniciam como obrigatórios, mas podem ser editados, alterados para opcionais ou removidos. É possível incluir ferramentas adicionais até o item 3.8.10.</div>' : ''}
           </div>
         </div>
       </div>`;
@@ -1074,7 +1080,8 @@ window.toggleDeliverable = function(stageId, deliverableId, checked){
 };
 
 window.adjustStageHours = function(stageId){
-  if(!isOwner) return;
+  // MOVER: horas de T1-T9 são fixas por carga contratada (200/400/600).
+  if(!isOwner || programaEhMover()) return;
   const stage = etapaObj(stageId);
   if(!stage) return;
   const answer = prompt(`Nova carga horária prevista para ${stage.nome}:`, String(stage.prev).replace('.',','));
@@ -1981,7 +1988,7 @@ function gerarDatasPlanejadas(){
 }
 
 function renderFormEtapaOptions(){
-  const opts = state.etapas.map(e => `<option value="${e.id}">${etapaLabel(e.id)} — ${e.nome.split('— ')[1]}</option>`).join('');
+  const opts = state.etapas.map(e => `<option value="${e.id}">${etapaLabel(e.id)} — ${etapaTitulo(e)}</option>`).join('');
   document.getElementById('field-etapa').innerHTML = opts;
   document.getElementById('field-etapa2').innerHTML = opts;
 }
@@ -2231,7 +2238,7 @@ function buildPrintKPIs(){
       <div><small>PROGRESSO GERAL</small><strong>${fmtPct(totalPct)}%</strong></div>
     </div>
     <div class="print-kpi"><small>HORAS REALIZADAS</small><strong>${totalReal}h</strong><span>de ${state.totalPrevisto}h · saldo ${totalSaldo}h</span></div>
-    <div class="print-kpi"><small>ETAPA ATUAL</small><strong>${curEtapa ? curEtapa.curto : curId}</strong><span>${curEtapa ? curEtapa.nome.split('— ')[1] : ''}</span></div>
+    <div class="print-kpi"><small>ETAPA ATUAL</small><strong>${curEtapa ? curEtapa.curto : curId}</strong><span>${curEtapa ? etapaTitulo(curEtapa) : ''}</span></div>
     <div class="print-kpi"><small>STATUS</small><strong style="font-size:13px">${statusAtual}</strong></div>
   `;
 }
@@ -2921,7 +2928,7 @@ async function boot(){
   // se fosse B+P — barra aqui, antes de qualquer render, em vez de deixar
   // ensureProjectSchema() lançar mais adiante sem contexto pro usuário.
   // null/undefined não entra aqui: é "MOVER ainda não configurado" (ETAPA 2),
-  // um estado válido que stageTemplateAtivo() já sabe renderizar com F01-F04
+  // um estado válido que stageTemplateAtivo() já sabe renderizar com T1-T9
   // zeradas — só um valor não-null fora de 200/400/600 é erro de fato.
   const cargaMover = assessoriaRow.carga_contratada;
   const cargaMoverInvalida = assessoriaRow.programa === 'MOVER'

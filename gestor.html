@@ -86,11 +86,12 @@
 <script type="module">
   import { sb } from './js/supabase-client.js';
   import { requireSession, logout } from './js/session.js';
-  import { todayISO, fmtDateBR, addDaysISO } from './js/calendar-utils.js';
+  import { todayISO, fmtDateBR, addDaysISO, diffDaysISO } from './js/calendar-utils.js';
   import { computeFasePrevisoes, PRAZO_APONTAMENTO_DIAS, PRAZO_ENCERRAMENTO_DIAS } from './js/stage-template.js';
 
   const OCUPACAO_META_MENSAL = 144; // horas/mês = 100% do indicador de ocupação do BI
   const OCUPACAO_META_SEMANAL = 36; // 144h / 4 semanas
+  const PRAZO_ALERTA_MOVER_DIAS = 30; // avisa MOVER a até 30 dias da data máxima de atendimento
 
   const grid = document.getElementById('grid');
   const emptyState = document.getElementById('empty-state');
@@ -295,7 +296,20 @@
       const nomeEmpresa = a.cliente_nome || a.nome;
       const primeiraVisita = (d.visitas || []).map(v => v.dataISO).sort()[0] || null;
 
-      if (a.data_contratacao) {
+      if (a.programa === 'MOVER') {
+        // MOVER não segue os prazos do B+P (60/115 dias): o único limite é a
+        // data máxima de atendimento definida na própria assessoria.
+        const totalReal = (d.etapas || []).reduce((s, e) => s + Number(e.real || 0), 0);
+        const concluido = d.totalPrevisto > 0 && totalReal >= d.totalPrevisto;
+        if (a.data_maxima_atendimento && !concluido) {
+          const diasRestantes = diffDaysISO(hoje, a.data_maxima_atendimento);
+          if (diasRestantes < 0) {
+            alertas.push(`${nomeEmpresa}: data máxima de atendimento vencida (${fmtDateBR(a.data_maxima_atendimento)})`);
+          } else if (diasRestantes <= PRAZO_ALERTA_MOVER_DIAS) {
+            alertas.push(`${nomeEmpresa}: data máxima de atendimento em ${diasRestantes} dia(s) (${fmtDateBR(a.data_maxima_atendimento)})`);
+          }
+        }
+      } else if (a.data_contratacao) {
         const prazoApontamento = addDaysISO(a.data_contratacao, PRAZO_APONTAMENTO_DIAS);
         if (!primeiraVisita && hoje > prazoApontamento) {
           alertas.push(`${nomeEmpresa}: 1º apontamento atrasado (prazo era ${fmtDateBR(prazoApontamento)})`);
@@ -413,7 +427,7 @@
     }
 
     const { data: assessorias } = await sb.from('assessorias')
-      .select('id,owner_id,nome,cliente_nome,ativo,data,data_contratacao,prazo_encerramento_manual');
+      .select('id,owner_id,nome,cliente_nome,ativo,data,data_contratacao,prazo_encerramento_manual,programa,data_maxima_atendimento');
     const { data: compensacoes } = await sb.from('compensacoes').select('owner_id,data_iso,horas');
     const { data: colaboracoes } = await sb.from('assessoria_colaboradores').select('assessoria_id,colaborador_id');
     // Diagnóstico entra na meta de alocação (ativo=planejado, consolidado=
