@@ -216,7 +216,10 @@ h1{margin:0;font-size:22px;font-weight:800}
 .archive-latest{background:#f3f8fd;border-radius:var(--radius-sm);margin:0 -10px;padding:16px 10px !important}
 
 @media(max-width:720px){
-  .kpi-row{grid-template-columns:1fr 1fr}
+  /* minmax(0,1fr): a coluna pode encolher abaixo do conteúdo (senão o gauge de ~210px + o card vizinho estouravam a largura em ~375px). O gauge ocupa a linha toda e o último KPI também, pra não sobrar card órfão. */
+  .kpi-row{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .kpi{min-width:0}
+  .kpi-row .gauge-kpi,.kpi-row .kpi:last-child{grid-column:1/-1}
   .archive-card{grid-template-columns:1fr}
   .archive-side{border-left:none;border-top:3px solid var(--blue);padding-left:0;padding-top:10px}
   .stage-summary{grid-template-columns:1fr}
@@ -324,7 +327,12 @@ h1{margin:0;font-size:22px;font-weight:800}
 .plan-composer{border:1px solid var(--border);border-radius:12px;padding:14px;margin-bottom:14px;background:#f4f8fc}
 .plan-blocos{display:flex;flex-wrap:wrap;gap:12px;margin-bottom:12px}
 .plan-bloco{flex:1 1 280px;min-width:0;background:#fff;border:1px solid var(--border);border-radius:10px;padding:12px 14px}
+.plan-bloco-config{flex:1 1 240px}
 .plan-bloco-equipe{flex:1.6 1 360px}
+.plan-config-campos{margin-top:0}
+/* Com equipe, a configuração (só deslocamento) vira uma faixa compacta e a equipe ocupa a linha de baixo — sem buraco ao lado da lista de consultores. */
+.plan-blocos:has(#plan-equipe-wrap:not(.hidden)) .plan-bloco-config,.plan-blocos:has(#plan-equipe-wrap:not(.hidden)) .plan-bloco-equipe{flex:1 1 100%}
+.plan-blocos:has(#plan-equipe-wrap:not(.hidden)) .plan-config-campos .field{max-width:320px}
 .plan-bloco-datas{flex:1 1 100%}
 .plan-bloco-titulo{display:flex;align-items:center;gap:8px;margin:0 0 10px;font-size:11px;font-weight:800;letter-spacing:.5px;text-transform:uppercase;color:var(--navy)}
 .plan-bloco-titulo::before{content:'';width:3px;height:13px;border-radius:2px;background:var(--blue)}
@@ -616,13 +624,9 @@ h1{margin:0;font-size:22px;font-weight:800}
     </div>
     <div id="plan-composer" class="plan-composer hidden">
       <div class="plan-blocos">
-        <section class="plan-bloco plan-bloco-etapa">
-          <h4 class="plan-bloco-titulo">Etapa</h4>
-          <div class="field">
-            <label for="plan-etapa">Etapa das visitas</label>
-            <select id="plan-etapa"></select>
-          </div>
-          <div class="plan-bloco-linha">
+        <section class="plan-bloco plan-bloco-config">
+          <h4 class="plan-bloco-titulo">Configuração da visita</h4>
+          <div class="plan-bloco-linha plan-config-campos">
             <div class="field" id="plan-single-horas-wrap">
               <label for="plan-sel-horas">Horas por visita</label>
               <input type="number" id="plan-sel-horas" value="8" min="0.5" step="0.5">
@@ -1731,13 +1735,9 @@ function tooltipEntradaPlanejada(entrada){
   return extra;
 }
 
-// Monta os controles do planejamento (etapa + equipe). Roda uma vez no boot —
+// Monta os controles do planejamento (equipe + horas). A etapa nunca é escolhida: a previsão distribui as visitas planejadas pelas etapas em aberto. Roda uma vez no boot —
 // não a cada renderPlanejamento(), senão apagaria o que o consultor digitou.
 function renderComposerPlanejamento(){
-  atualizarOpcoesEtapaPlanejamento();
-  const atualId = currentEtapaId();
-  if(etapaAbertaParaPlanejar(atualId)) document.getElementById('plan-etapa').value = atualId;
-
   const opcoes = participantesOptions();
   const comEquipe = opcoes.length > 1;
   document.getElementById('plan-equipe-wrap').classList.toggle('hidden', !comEquipe);
@@ -1757,28 +1757,11 @@ function renderComposerPlanejamento(){
   atualizarTotalEquipe();
 }
 
-// Etapa concluída não recebe planejamento novo: a opção fica desabilitada e,
-// se era a escolhida, volta pra "Automática". Reconstruído a cada render (o
-// status muda ao registrar visitas), preservando a escolha enquanto ela vale.
+// Etapa concluída não recebe planejamento novo (usado ao pré-selecionar a etapa no registro de visita).
 function etapaAbertaParaPlanejar(id){
   const e = id ? etapaObj(id) : null;
   return Boolean(e) && e.status !== 'Concluído';
 }
-function atualizarOpcoesEtapaPlanejamento(){
-  const sel = document.getElementById('plan-etapa');
-  if(!sel) return;
-  const html = '<option value="">Automática (conforme a carga de cada etapa)</option>' +
-    state.etapas.map(e => {
-      const concluida = e.status === 'Concluído';
-      return `<option value="${escapeAttr(e.id)}"${concluida ? ' disabled' : ''}>${escapeHtml(e.curto)} — ${escapeHtml(etapaTitulo(e))}${concluida ? ' (concluída)' : ''}</option>`;
-    }).join('');
-  if(sel.dataset.sig === html) return;
-  const atual = sel.value;
-  sel.innerHTML = html;
-  sel.dataset.sig = html;
-  sel.value = etapaAbertaParaPlanejar(atual) ? atual : '';
-}
-
 // Lê a equipe marcada: [{consultorId,nome,horas}], ou null quando a assessoria
 // não tem consultor vinculado (aí vale o campo "Horas por visita").
 function lerEquipePlanejamento(){
@@ -1807,7 +1790,6 @@ function atualizarTotalEquipe(){
 
 // Texto "Datas selecionadas", estado dos botões e barra de ações sobre datas já planejadas.
 function atualizarPainelSelecao(){
-  atualizarOpcoesEtapaPlanejamento();
   const cls = classificarSelecao(state, selectedDates);
   // nunca deixa uma data realizada na seleção (defensivo: ex. visita registrada depois de selecionar)
   cls.realizadas.forEach(iso => selectedDates.delete(iso));
@@ -1901,8 +1883,7 @@ async function adicionarSelecionadasInterno(){
 
   const { criadas, puladas } = criarEntradasPlanejadas({
     state, datas: novas,
-    // "Automática" (vazio) ou etapa já concluída: sem etapaId — a previsão distribui pelas etapas em aberto.
-    etapaId: (v => etapaAbertaParaPlanejar(v) ? v : undefined)(document.getElementById('plan-etapa').value),
+    // Sem etapa gravada — a previsão distribui pelas etapas em aberto (modo automático, único possível).
     participantes: equipe, horas, deslocamentoHoras, novoId: makeId
   });
   state.visitasPlanejadas.push(...criadas);
@@ -2630,7 +2611,7 @@ function applyPorteGate(){
   document.getElementById('mover-aviso-pendente-card').classList.toggle('hidden', !moverPendenteDeConfiguracao());
   document.getElementById('btn-toggle-form').disabled = bloqueado;
   document.getElementById('btn-gerar-datas').disabled = bloqueado;
-  ['plan-etapa','plan-sel-horas','plan-sel-desloc'].forEach(id => { document.getElementById(id).disabled = bloqueado; });
+  ['plan-sel-horas','plan-sel-desloc'].forEach(id => { document.getElementById(id).disabled = bloqueado; });
   document.querySelectorAll('#plan-equipe-lista input').forEach(el => { el.disabled = bloqueado; });
   document.getElementById('plan-inicio').disabled = bloqueado;
   document.getElementById('plan-horas').disabled = bloqueado;
