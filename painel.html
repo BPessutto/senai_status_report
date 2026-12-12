@@ -74,6 +74,11 @@
   .diag-row{display:grid;grid-template-columns:1.2fr .65fr .8fr .8fr .55fr 2fr .95fr;gap:12px;align-items:center;background:#fbfcfe;border:1px solid var(--border);border-radius:8px;padding:10px 12px}
   .diag-cell-desc{font-size:12.5px;color:var(--text);overflow-wrap:anywhere}
   .diag-cell-actions{display:flex;gap:10px;flex-wrap:wrap;justify-content:flex-end}
+  .diag-row-clicavel{cursor:pointer;transition:background .12s,border-color .12s}
+  .diag-row-clicavel:hover,.diag-row-clicavel:focus-visible{background:#eef4fb;border-color:#bfd3e5;outline:none}
+  .diag-aviso-arquivado{background:#eef1f5;border:1px solid var(--border);border-radius:8px;padding:8px 12px;margin-bottom:12px;font-size:12px;color:var(--navy);line-height:1.5}
+  .diag-aviso-arquivado strong{font-weight:800}
+  #form-diagnostico input:disabled,#form-diagnostico select:disabled,#form-diagnostico textarea:disabled{background:#f5f7fa;color:var(--text);opacity:1;cursor:default}
 
   @media(max-width:820px){
     .diag-table-head{display:none}
@@ -173,6 +178,7 @@
 <div class="modal-backdrop hidden" id="modal-diagnostico">
   <div class="modal-box">
     <h2 id="modal-diagnostico-titulo">Novo diagnóstico</h2>
+    <div class="diag-aviso-arquivado hidden" id="diag-aviso-arquivado"></div>
     <form id="form-diagnostico">
       <div class="field">
         <label for="diag-empresa">Empresa</label>
@@ -212,6 +218,7 @@
         <textarea id="diag-descricao" rows="3" placeholder="Ex.: Levantamento inicial de processos…"></textarea>
       </div>
       <div class="modal-actions">
+        <button type="button" class="btn btn-primary hidden" id="btn-desarquivar-diagnostico">Desarquivar diagnóstico</button>
         <button type="button" class="btn" id="btn-cancelar-diagnostico">Cancelar</button>
         <button type="submit" class="btn btn-primary" id="btn-salvar-diagnostico">Salvar diagnóstico</button>
       </div>
@@ -268,6 +275,7 @@
   // consultor que o gestor escolheu acompanhar (?as=). Tudo que hoje usa
   // session.user.id pra decidir "de quem é isso" passa a usar este valor.
   let effectiveUserId = null;
+  let responsavelNome = ''; // dono do painel: o próprio consultor ou, no modo gestor, o consultor visualizado
 
   // Diagnóstico (public.atividades_consultor, tipo='diagnostico') — registro
   // simples, sem dashboard próprio. Gestor só lê (RLS: sem policy de
@@ -582,7 +590,7 @@
       ? (d.descricao.length > 80 ? d.descricao.slice(0, 80) + '…' : d.descricao)
       : '—';
     return `
-      <div class="diag-row">
+      <div class="diag-row diag-row-clicavel" role="button" tabindex="0" data-abrir-diag-arquivado="${d.id}" title="Clique para abrir e consultar os dados">
         <div data-label="Empresa"><strong>${escapeAttr(d.empresa_nome)}</strong></div>
         <div data-label="Programa">${programaBadgeHtml(d.programa)}</div>
         <div data-label="Proposta">${escapeAttr(d.proposta || '—')}</div>
@@ -620,8 +628,9 @@
     renderDiagnosticosArquivados();
   }
 
-  // Arquivados: só leitura nesta primeira versão — sem Editar/Excluir/Reabrir,
-  // por isso não há wiring de botão nenhum aqui (diferente de renderDiagnosticos).
+  // Arquivados: abrem no mesmo modal do diagnóstico, em modo consulta (campos
+  // bloqueados). Sem Editar/Excluir; a única ação é "Desarquivar diagnóstico"
+  // (só o dono — gestor apenas consulta).
   function renderDiagnosticosArquivados(){
     const toggleBtn = document.getElementById('btn-toggle-diag-arquivados');
     const section = document.getElementById('diagnosticos-arquivados-wrap');
@@ -640,6 +649,11 @@
         <div>Empresa</div><div>Programa</div><div>Proposta</div><div>Data</div><div>Horas</div><div>Descrição</div><div>Consolidado em</div>
       </div>`;
     wrap.innerHTML = `<div class="diag-table">${header}${diagnosticosArquivados.map(renderDiagnosticoArquivadoRow).join('')}</div>`;
+    wrap.querySelectorAll('[data-abrir-diag-arquivado]').forEach(el => {
+      const abrir = () => abrirDiagnosticoArquivado(el.dataset.abrirDiagArquivado);
+      el.addEventListener('click', abrir);
+      el.addEventListener('keydown', ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); abrir(); } });
+    });
   }
 
   async function loadDiagnosticos(){
@@ -661,8 +675,9 @@
     renderDiagnosticos();
   }
 
-  function openDiagnosticoModal(row){
-    if (isGestorUser) return;
+  function openDiagnosticoModal(row, opcoes){
+    const somenteLeitura = Boolean(opcoes && opcoes.somenteLeitura);
+    if (isGestorUser && !somenteLeitura) return;
     editingDiagnosticoId = row ? row.id : null;
     document.getElementById('modal-diagnostico-titulo').textContent = row ? 'Editar diagnóstico' : 'Novo diagnóstico';
     document.getElementById('btn-salvar-diagnostico').textContent = row ? 'Salvar alterações' : 'Salvar diagnóstico';
@@ -673,13 +688,79 @@
     document.getElementById('diag-data').value = row ? row.data_inicio : '';
     document.getElementById('diag-horas').value = row ? row.horas : '';
     document.getElementById('diag-descricao').value = row ? (row.descricao || '') : '';
+    aplicarModoConsultaDiagnostico(somenteLeitura ? row : null);
     document.getElementById('modal-diagnostico').classList.remove('hidden');
   }
 
   function closeDiagnosticoModal(){
     editingDiagnosticoId = null;
     document.getElementById('form-diagnostico').reset();
+    aplicarModoConsultaDiagnostico(null);
     document.getElementById('modal-diagnostico').classList.add('hidden');
+  }
+
+  // Modo consulta (diagnóstico arquivado): mesmo formulário, tudo bloqueado,
+  // sem "Salvar". Passar null volta ao modo normal de criar/editar.
+  let diagnosticoEmConsulta = null;
+  function aplicarModoConsultaDiagnostico(row){
+    diagnosticoEmConsulta = row || null;
+    const leitura = Boolean(row);
+    document.querySelectorAll('#form-diagnostico input, #form-diagnostico select, #form-diagnostico textarea, #form-diagnostico [data-horas-quick]')
+      .forEach(el => { el.disabled = leitura; });
+    document.getElementById('btn-salvar-diagnostico').classList.toggle('hidden', leitura);
+    document.getElementById('btn-desarquivar-diagnostico').classList.toggle('hidden', !leitura || isGestorUser);
+    document.getElementById('btn-cancelar-diagnostico').textContent = leitura ? 'Fechar' : 'Cancelar';
+    const aviso = document.getElementById('diag-aviso-arquivado');
+    aviso.classList.toggle('hidden', !leitura);
+    if (!leitura) { aviso.innerHTML = ''; return; }
+    document.getElementById('modal-diagnostico-titulo').textContent = 'Diagnóstico arquivado';
+    const linhas = [
+      '<strong>Arquivado (consolidado) — somente consulta.</strong>',
+      row.consolidado_em ? `Consolidado em ${fmtDateBR(row.consolidado_em.slice(0, 10))}` : null,
+      row.created_at ? `Cadastrado em ${fmtDateBR(row.created_at.slice(0, 10))}` : null,
+      responsavelNome ? `Responsável: ${escapeAttr(responsavelNome)}` : null
+    ].filter(Boolean);
+    aviso.innerHTML = linhas.join('<br>');
+  }
+
+  function abrirDiagnosticoArquivado(id){
+    const d = diagnosticosArquivados.find(x => x.id === id);
+    if (d) openDiagnosticoModal(d, { somenteLeitura: true });
+  }
+
+  // Desarquivar muda SÓ o status (consolidado -> ativo). Horas, datas, descrição,
+  // consolidado_em/por e todo o resto do registro ficam exatamente como estão.
+  // As horas não são recontadas: o indicador do gestor classifica cada
+  // diagnóstico por um único campo (status), então ele sai de "realizado" e
+  // entra em "planejado" — nunca nos dois ao mesmo tempo.
+  async function desarquivarDiagnostico(){
+    if (isGestorUser || !diagnosticoEmConsulta) return;
+    const d = diagnosticoEmConsulta;
+    const confirmado = await showActionPanel({
+      title: 'Desarquivar diagnóstico?',
+      subtitle: 'Desarquivar este diagnóstico? Ele voltará para a lista de diagnósticos ativos e todos os dados existentes serão preservados.',
+      actions: [
+        { label: 'Desarquivar', style: 'primary', value: 'sim' },
+        { label: 'Cancelar', style: 'ghost', value: 'nao' }
+      ]
+    });
+    if (!confirmado || confirmado.action !== 'sim') return;
+    const { data: atualizado, error } = await sb.from('atividades_consultor')
+      .update({ status: 'ativo' })
+      .eq('id', d.id)
+      .select()
+      .maybeSingle();
+    if (error || !atualizado) {
+      alert('Não foi possível desarquivar' + (error ? ': ' + error.message : '.'));
+      return;
+    }
+    diagnosticosArquivados = diagnosticosArquivados.filter(x => x.id !== d.id);
+    diagnosticos = [atualizado, ...diagnosticos].sort((a, b) => String(b.created_at || '').localeCompare(String(a.created_at || '')));
+    closeDiagnosticoModal();
+    renderDiagnosticos();
+    if (!document.getElementById('calendario-card').classList.contains('hidden')) {
+      renderCalendario();
+    }
   }
 
   async function excluirDiagnostico(id){
@@ -1275,6 +1356,7 @@
 
   document.getElementById('btn-diagnostico').addEventListener('click', () => openDiagnosticoModal(null));
   document.getElementById('btn-cancelar-diagnostico').addEventListener('click', closeDiagnosticoModal);
+  document.getElementById('btn-desarquivar-diagnostico').addEventListener('click', desarquivarDiagnostico);
   document.getElementById('btn-toggle-diag-arquivados').addEventListener('click', () => {
     diagnosticosArquivadosAbertos = !diagnosticosArquivadosAbertos;
     renderDiagnosticosArquivados();
@@ -1284,7 +1366,7 @@
   });
   document.getElementById('form-diagnostico').addEventListener('submit', async (ev) => {
     ev.preventDefault();
-    if (isGestorUser) return;
+    if (isGestorUser || diagnosticoEmConsulta) return;
     const btnSalvar = document.getElementById('btn-salvar-diagnostico');
     if (btnSalvar.disabled) return;
 
@@ -1365,10 +1447,12 @@
     if (viewAsId) {
       const { data: perfilConsultor } = await sb.from('profiles').select('nome,email').eq('id', viewAsId).maybeSingle();
       const nomeConsultor = (perfilConsultor && (perfilConsultor.nome || perfilConsultor.email)) || 'consultor';
+      responsavelNome = nomeConsultor;
       document.getElementById('page-title').textContent = `Assessorias de ${nomeConsultor}`;
       document.getElementById('user-email').textContent = `Visualizando como gestor · ${session.user.email}`;
       document.getElementById('btn-voltar-gestor').classList.remove('hidden');
     } else {
+      responsavelNome = meuNome;
       document.getElementById('user-email').textContent = session.user.email;
     }
 
