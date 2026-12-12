@@ -316,6 +316,29 @@ h1{margin:0;font-size:22px;font-weight:800}
 .cal-compensacao{background:var(--compbg);color:var(--comp);cursor:not-allowed;font-weight:700}
 .cal-feriado{background:#fef3c7;color:#92400e;cursor:not-allowed;font-weight:700}
 .cal-selected{box-shadow:inset 0 0 0 2px var(--blue)}
+/* Seleção em andamento (ainda não gravada): data livre = pontilhado navy; data já planejada marcada pra remoção = anel vermelho. Nunca confundir com .cal-planejada (azul cheio, já gravada). */
+.cal-sel-nova{background:repeating-linear-gradient(45deg,#fff 0 4px,#e3ebf7 4px 8px);color:var(--navy);font-weight:800;cursor:pointer;box-shadow:inset 0 0 0 2px var(--navy)}
+.cal-sel-remover{box-shadow:inset 0 0 0 2px var(--danger)}
+.cal-cell:not(.cal-empty):not(.cal-head):not(.cal-ocupada):not(.cal-compensacao):not(.cal-feriado){cursor:pointer}
+.plan-composer{border:1px solid var(--border);border-radius:10px;padding:12px 14px;margin-bottom:12px;background:#fbfcfe}
+.plan-composer-grid{display:flex;gap:14px;flex-wrap:wrap;align-items:flex-end;margin-bottom:10px}
+.plan-equipe-title{display:block;font-size:11px;font-weight:800;color:var(--navy);text-transform:uppercase;letter-spacing:.4px;margin-bottom:6px}
+.plan-equipe-linha{display:flex;align-items:center;gap:10px;margin-bottom:6px;font-size:13px}
+.plan-equipe-linha label{display:flex;align-items:center;gap:6px;min-width:220px;font-weight:600;text-transform:none;cursor:pointer}
+.plan-equipe-linha input[type=number]{width:70px}
+.plan-equipe-total{font-size:12px;color:var(--muted);margin:4px 0 10px}
+.plan-sel-resumo{font-size:12.5px;color:var(--text);margin:8px 0 10px;line-height:1.5}
+.plan-composer-actions{display:flex;gap:8px;flex-wrap:wrap}
+.plan-composer-actions .btn:disabled{opacity:.4;cursor:not-allowed;filter:grayscale(.4)}
+.plan-sel-msg{font-size:12px;margin-top:8px;color:var(--muted);min-height:16px}
+.plan-sel-msg.erro{color:var(--danger);font-weight:700}
+.plan-sel-msg.ok{color:var(--green);font-weight:700}
+.plan-legend i.dot-sel-nova{background:repeating-linear-gradient(45deg,#fff 0 3px,#e3ebf7 3px 6px);box-shadow:inset 0 0 0 1.5px var(--navy)}
+.plan-legend i.dot-sel-remover{background:#dbeafe;box-shadow:inset 0 0 0 1.5px var(--danger)}
+.plan-equipe-resumo{margin-top:12px;border-top:1px dashed var(--border);padding-top:10px}
+.plan-equipe-resumo h4{margin:0 0 8px;font-size:12px;color:var(--navy);text-transform:uppercase;letter-spacing:.4px}
+.plan-equipe-card{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;font-size:13px;padding:6px 0;border-bottom:1px solid #eef1f5}
+.plan-equipe-card strong{color:var(--navy)}
 .cal-cell:not(.cal-empty):not(.cal-head):hover{filter:brightness(.95)}
 .plan-summary{margin-top:10px;font-size:12px;color:var(--muted)}
 .plan-alert{color:var(--amber);font-weight:700;margin-left:8px}
@@ -549,12 +572,39 @@ h1{margin:0;font-size:22px;font-weight:800}
         </div>
         <button type="button" class="btn btn-primary" id="btn-gerar-datas">Gerar datas até completar a carga horária</button>
       </div>
-      <div class="plan-generator-actions">
-        <button type="button" class="btn" id="btn-limpar-plan">Limpar planejamento</button>
-        <button type="button" class="btn" id="btn-selecionar-multiplos">☑ Selecionar vários dias</button>
+    </div>
+    <div id="plan-composer" class="plan-composer hidden">
+      <div class="plan-composer-grid">
+        <div class="field">
+          <label for="plan-etapa">Etapa</label>
+          <select id="plan-etapa"></select>
+        </div>
+        <div class="field" id="plan-single-horas-wrap">
+          <label for="plan-sel-horas">Horas por visita</label>
+          <input type="number" id="plan-sel-horas" value="8" min="0.5" step="0.5">
+        </div>
+        <div class="field">
+          <label for="plan-sel-desloc" title="Horas de deslocamento previstas, fora da carga horária da assessoria — vão pro banco de horas">Deslocamento (opcional, até 2h)</label>
+          <input type="number" id="plan-sel-desloc" min="0" max="2" step="0.5" placeholder="0">
+        </div>
       </div>
+      <div id="plan-equipe-wrap" class="hidden">
+        <label class="plan-equipe-title">Equipe da assessoria</label>
+        <div id="plan-equipe-lista"></div>
+        <div class="plan-equipe-total" id="plan-equipe-total"></div>
+      </div>
+      <div class="plan-sel-resumo" id="plan-sel-resumo"></div>
+      <div class="plan-composer-actions">
+        <button type="button" class="btn btn-primary" id="btn-plan-adicionar" disabled>Adicionar visitas selecionadas</button>
+        <button type="button" class="btn btn-danger" id="btn-plan-remover" disabled>Remover do planejamento</button>
+        <button type="button" class="btn" id="btn-plan-limpar-selecao" disabled>Limpar seleção</button>
+        <button type="button" class="btn" id="btn-limpar-plan">Limpar planejamento</button>
+      </div>
+      <div class="plan-sel-msg" id="plan-sel-msg" role="status"></div>
     </div>
     <div class="plan-legend">
+      <span><i class="dot-sel-nova"></i>Selecionada para novo planejamento</span>
+      <span><i class="dot-sel-remover"></i>Planejada e selecionada (remover)</span>
       <span><i class="dot-planejada"></i>Planejada</span>
       <span><i class="dot-ok"></i>Concluída conforme planejado</span>
       <span><i class="dot-divergente"></i>Divergente (horas diferentes)</span>
@@ -568,8 +618,7 @@ h1{margin:0;font-size:22px;font-weight:800}
       <button type="button" class="btn btn-xs" id="btn-bulk-horas">Definir horas</button>
       <button type="button" class="btn btn-xs hidden" id="btn-bulk-participantes">Editar participantes</button>
       <button type="button" class="btn btn-xs" id="btn-bulk-dia-semana">Mudar dia da semana</button>
-      <button type="button" class="btn btn-xs btn-danger" id="btn-bulk-excluir">Excluir selecionados</button>
-      <button type="button" class="btn btn-xs" id="btn-bulk-cancelar">Cancelar seleção</button>
+      <button type="button" class="btn btn-xs hidden" id="btn-bulk-reagendar">Reagendar</button>
     </div>
     <div class="plan-nav">
       <button type="button" class="stage-action" id="plan-prev">‹ Mês anterior</button>
@@ -577,6 +626,7 @@ h1{margin:0;font-size:22px;font-weight:800}
     </div>
     <div id="plan-months" class="plan-months"></div>
     <div id="plan-summary" class="plan-summary"></div>
+    <div id="plan-equipe-resumo" class="plan-equipe-resumo hidden"></div>
   </div>
 
   <div class="card no-print">
@@ -639,6 +689,7 @@ h1{margin:0;font-size:22px;font-weight:800}
 import { sb } from './js/supabase-client.js';
 import { requireSession, logout } from './js/session.js';
 import { STAGE_DEFINITIONS, PROJECT_SCHEMA_VERSION, applyPorteHours, computeFasePrevisoes, PRAZO_APONTAMENTO_DIAS, PRAZO_ENCERRAMENTO_DIAS, PROGRAM_CONFIG, defaultStateMover, moverTemDadosLegados } from './js/stage-template.js';
+import { classificarSelecao, criarEntradasPlanejadas, removerPlanejadasNaoRealizadas, resumoPorConsultor, somaHoras } from './js/planejamento.js';
 import { WEEKDAY_LABELS, MONTH_NAMES, todayISO, fmtDateBR, buildMonthGrid, parseBRDateToISO, nationalHolidayMap, addDaysISO, diffDaysISO } from './js/calendar-utils.js';
 import { showActionPanel } from './js/action-panel.js';
 
@@ -1403,7 +1454,7 @@ let planCalendarBase = null;
 let outrasAssessorias = [];
 let compensacoes = [];
 let feriadosMunicipais = [];
-let selectionMode = false;
+// Datas marcadas no calendário, ainda não gravadas: livres (vão virar planejamento) ou já planejadas (candidatas a remoção).
 const selectedDates = new Set();
 
 function actualHoursOnDate(iso){
@@ -1477,7 +1528,7 @@ function renderMonthCard(year, month){
     const isToday = iso === today;
     const isSelected = selectedDates.has(iso);
     const typeClass = info ? 'cal-'+info.type : (busy ? 'cal-ocupada' : (comp ? 'cal-compensacao' : (feriado ? 'cal-feriado' : '')));
-    const cls = 'cal-cell' + (typeClass ? ' '+typeClass : '') + (isToday ? ' cal-today' : '') + (isSelected ? ' cal-selected' : '');
+    const cls = 'cal-cell' + (typeClass ? ' '+typeClass : '') + (isToday ? ' cal-today' : '') + (isSelected ? (info ? ' cal-sel-remover' : ' cal-sel-nova') : '');
     const title = info
       ? (info.type === 'divergente' ? `Planejado ${info.planned}h · Registrado ${info.actual}h`
         : info.type === 'ok' ? `Concluída conforme planejado (${info.actual}h)`
@@ -1500,7 +1551,8 @@ function renderMonthCard(year, month){
           : feriado
             ? `Feriado ${feriado.tipo}: ${feriado.nome}`
             : '';
-    return `<div class="${cls}" data-date="${iso}" title="${escapeAttr(title)}">${d}</div>`;
+    const entradaTip = (info && (info.type === 'planejada' || info.type === 'atrasada')) ? state.visitasPlanejadas.find(p => p.dataISO === iso) : null;
+    return `<div class="${cls}" data-date="${iso}" title="${escapeAttr(title + (entradaTip ? tooltipEntradaPlanejada(entradaTip) : ''))}">${d}</div>`;
   }).join('');
   return `<div class="cal-month">
       <div class="cal-month-title">${MONTH_NAMES[month]} ${year}</div>
@@ -1527,10 +1579,7 @@ function renderPlanejamento(){
     el.addEventListener('click', () => onCalendarDayClick(el.dataset.date));
   });
 
-  const bulkBar = document.getElementById('plan-bulk-bar');
-  bulkBar.classList.toggle('hidden', !selectionMode);
-  document.getElementById('plan-bulk-count').textContent = `${selectedDates.size} dia(s) selecionado(s)`;
-  document.getElementById('btn-bulk-participantes').classList.toggle('hidden', participantesOptions().length <= 1);
+  atualizarPainelSelecao();
 
   // "Pendente" = planejado mas ainda sem visita realizada nessa data. Uma
   // visita registrada sem nunca ter sido planejada (avulsa) já entra em
@@ -1548,6 +1597,7 @@ function renderPlanejamento(){
     : '';
   document.getElementById('plan-summary').innerHTML =
     `Realizado: <strong>${totalReal}h</strong> · Planejado: <strong>${totalPendente}h</strong> em ${pendentes.length} visita(s) · A planejar: <strong>${Math.max(0, diff)}h</strong> · Total contratado: <strong>${state.totalPrevisto}h</strong>${alertHtml}`;
+  renderResumoEquipe();
 }
 
 async function reagendarEntrada(entrada, deISO){
@@ -1572,6 +1622,10 @@ async function reagendarEntrada(entrada, deISO){
   saveState();
 }
 
+// Clicar no calendário só SELECIONA (nada é gravado). Data livre = candidata a
+// novo planejamento; data já planejada = candidata a remoção/edição; data com
+// visita realizada nunca é selecionável. Gravar é sempre um clique explícito
+// em "Adicionar visitas selecionadas" / "Remover do planejamento".
 async function onCalendarDayClick(iso){
   if(!isOwner) return;
   if(porteFaltando()){
@@ -1582,130 +1636,256 @@ async function onCalendarDayClick(iso){
     });
     return;
   }
+  if(moverPendenteDeConfiguracao()){
+    await showActionPanel({
+      title: 'Selecione a carga contratada primeiro',
+      subtitle: 'Escolha a carga (200h / 400h / 600h) na configuração do Programa MOVER antes de planejar visitas nesta assessoria.',
+      actions: [{ label:'Entendi', style:'ghost' }]
+    });
+    return;
+  }
   const info = dayStateFor(iso);
-
-  if(selectionMode){
-    if(info && (info.type === 'ok' || info.type === 'divergente' || info.type === 'realizada-avulsa')){
-      alert('Este dia já tem visita registrada — não pode ser selecionado em massa.');
-      return;
-    }
-    const motivoBloqueio = !info ? planningBlockReason(iso) : null;
-    if(motivoBloqueio){
-      alert(`Não é possível selecionar: ${motivoBloqueio}`);
-      return;
-    }
-    if(selectedDates.has(iso)) selectedDates.delete(iso); else selectedDates.add(iso);
-    renderPlanejamento();
-    return;
-  }
-
+  mostrarMsgPlanejamento('');
   if(info && (info.type === 'ok' || info.type === 'divergente' || info.type === 'realizada-avulsa')){
-    await showActionPanel({
-      title: fmtDateBR(iso),
-      subtitle: `Visita já registrada (${info.actual}h).\nPara editar, use o histórico de visitas abaixo.`,
-      actions: [{ label:'Entendi', style:'ghost' }]
-    });
+    mostrarMsgPlanejamento(`${fmtDateBR(iso)}: este dia já tem visita registrada e não pode ser alterado por aqui. Para editar, use o histórico de visitas.`, 'erro');
     return;
   }
-  if(info && (info.type === 'planejada' || info.type === 'atrasada')){
-    const podeEditarParticipantes = participantesOptions().length > 1;
-    const result = await showActionPanel({
-      title: fmtDateBR(iso),
-      subtitle: `Planejada: ${info.planned}h`,
-      actions: [
-        { label:'Reagendar para outra data', style:'primary', value:'reagendar' },
-        ...(podeEditarParticipantes ? [{ label:'Editar participantes', style:'ghost', value:'participantes' }] : []),
-        { label:'Remover planejamento', style:'danger', value:'remover' },
-        { label:'Cancelar', style:'ghost', value:'cancel' }
-      ]
-    });
-    if(!result || result.action === 'cancel') return;
-    if(result.action === 'reagendar'){
-      const entrada = state.visitasPlanejadas.find(p => p.dataISO === iso);
-      if(entrada) await reagendarEntrada(entrada, iso);
+  if(!info){
+    const motivoBloqueio = planningBlockReason(iso);
+    if(motivoBloqueio){
+      mostrarMsgPlanejamento(`${fmtDateBR(iso)}: ${motivoBloqueio}`, 'erro');
       return;
     }
-    if(result.action === 'participantes'){
-      const entrada = state.visitasPlanejadas.find(p => p.dataISO === iso);
-      if(entrada) await editarParticipantesEntradas([entrada]);
-      return;
-    }
-    const confirmado = await showActionPanel({
-      title: 'Remover planejamento?',
-      subtitle: `${fmtDateBR(iso)} · ${info.planned}h`,
-      actions: [
-        { label:'Remover', style:'danger', value:'sim' },
-        { label:'Cancelar', style:'ghost', value:'nao' }
-      ]
-    });
-    if(!confirmado || confirmado.action !== 'sim') return;
-    state.visitasPlanejadas = state.visitasPlanejadas.filter(p => p.dataISO !== iso);
-    renderPlanejamento();
-    saveState();
-    return;
   }
-  const motivoBloqueio = planningBlockReason(iso);
-  if(motivoBloqueio){
-    await showActionPanel({
-      title: fmtDateBR(iso),
-      subtitle: `Não é possível planejar aqui: ${motivoBloqueio}`,
-      actions: [{ label:'Entendi', style:'ghost' }]
-    });
-    return;
-  }
-  const opcoesParticipantes = participantesOptions();
-  const usaParticipantes = opcoesParticipantes.length > 1;
-  const result = await showActionPanel({
-    title: `Planejar visita`,
-    subtitle: fmtDateBR(iso),
-    fields: usaParticipantes ? [
-      { id:'participantes', type:'participantes', label:'Consultores participantes', options: opcoesParticipantes.map((o,i) => ({ id:o.id, nome:o.nome, checked: i===0, horas: 8 })) },
-      { id:'deslocamento', label:'Deslocamento previsto (opcional, até 2h)', type:'number', placeholder:'0' }
-    ] : [
-      { id:'horas', label:'Quantas horas?', type:'number', value:'8' },
-      { id:'deslocamento', label:'Deslocamento previsto (opcional, até 2h)', type:'number', placeholder:'0' }
-    ],
-    actions: [
-      { label:'Planejar', style:'primary', value:'ok' },
-      { label:'Cancelar', style:'ghost', value:'cancel' }
-    ]
-  });
-  if(!result || result.action !== 'ok') return;
+  if(selectedDates.has(iso)) selectedDates.delete(iso); else selectedDates.add(iso);
+  renderPlanejamento();
+}
 
-  let horas, participantes;
-  if (usaParticipantes) {
-    participantes = result.values.participantes || [];
-    if (!participantes.length) { alert('Selecione ao menos um consultor participante.'); return; }
-    horas = participantes.reduce((s,p) => s + Number(p.horas || 0), 0);
-    if (!(horas > 0)) { alert('Informe um número de horas válido para ao menos um participante.'); return; }
+function planejamentoBloqueado(){
+  return porteFaltando() || moverPendenteDeConfiguracao();
+}
+
+function mostrarMsgPlanejamento(texto, tipo){
+  const el = document.getElementById('plan-sel-msg');
+  if(!el) return;
+  el.textContent = texto || '';
+  el.className = 'plan-sel-msg' + (tipo ? ' ' + tipo : '');
+}
+
+function tooltipEntradaPlanejada(entrada){
+  let extra = '';
+  const etapa = entrada.etapaId ? etapaObj(entrada.etapaId) : null;
+  if(etapa) extra += `\nEtapa: ${etapa.curto}`;
+  if(Array.isArray(entrada.participantes) && entrada.participantes.length){
+    extra += '\n' + entrada.participantes.map(p => `${p.nome}: ${p.horas}h`).join('\n');
+  }
+  return extra;
+}
+
+// Monta os controles do planejamento (etapa + equipe). Roda uma vez no boot —
+// não a cada renderPlanejamento(), senão apagaria o que o consultor digitou.
+function renderComposerPlanejamento(){
+  atualizarOpcoesEtapaPlanejamento();
+  const atualId = currentEtapaId();
+  if(etapaAbertaParaPlanejar(atualId)) document.getElementById('plan-etapa').value = atualId;
+
+  const opcoes = participantesOptions();
+  const comEquipe = opcoes.length > 1;
+  document.getElementById('plan-equipe-wrap').classList.toggle('hidden', !comEquipe);
+  document.getElementById('plan-single-horas-wrap').classList.toggle('hidden', comEquipe);
+  const lista = document.getElementById('plan-equipe-lista');
+  lista.innerHTML = comEquipe ? opcoes.map(o => `
+      <div class="plan-equipe-linha">
+        <label><input type="checkbox" data-eq-check data-eq-id="${escapeAttr(o.id)}" checked> ${escapeHtml(o.nome)}</label>
+        <input type="number" min="0.5" step="0.5" value="8" data-eq-horas data-eq-id="${escapeAttr(o.id)}" aria-label="Horas por visita de ${escapeAttr(o.nome)}"> h
+      </div>`).join('') : '';
+  lista.querySelectorAll('[data-eq-check]').forEach(chk => chk.addEventListener('change', () => {
+    const h = lista.querySelector(`[data-eq-horas][data-eq-id="${chk.dataset.eqId}"]`);
+    if(h) h.disabled = !chk.checked;
+    atualizarTotalEquipe();
+  }));
+  lista.querySelectorAll('[data-eq-horas]').forEach(inp => inp.addEventListener('input', atualizarTotalEquipe));
+  atualizarTotalEquipe();
+}
+
+// Etapa concluída não recebe planejamento novo: a opção fica desabilitada e,
+// se era a escolhida, volta pra "Automática". Reconstruído a cada render (o
+// status muda ao registrar visitas), preservando a escolha enquanto ela vale.
+function etapaAbertaParaPlanejar(id){
+  const e = id ? etapaObj(id) : null;
+  return Boolean(e) && e.status !== 'Concluído';
+}
+function atualizarOpcoesEtapaPlanejamento(){
+  const sel = document.getElementById('plan-etapa');
+  if(!sel) return;
+  const html = '<option value="">Automática (conforme a carga de cada etapa)</option>' +
+    state.etapas.map(e => {
+      const concluida = e.status === 'Concluído';
+      return `<option value="${escapeAttr(e.id)}"${concluida ? ' disabled' : ''}>${escapeHtml(e.curto)} — ${escapeHtml(etapaTitulo(e))}${concluida ? ' (concluída)' : ''}</option>`;
+    }).join('');
+  if(sel.dataset.sig === html) return;
+  const atual = sel.value;
+  sel.innerHTML = html;
+  sel.dataset.sig = html;
+  sel.value = etapaAbertaParaPlanejar(atual) ? atual : '';
+}
+
+// Lê a equipe marcada: [{consultorId,nome,horas}], ou null quando a assessoria
+// não tem consultor vinculado (aí vale o campo "Horas por visita").
+function lerEquipePlanejamento(){
+  const opcoes = participantesOptions();
+  if(opcoes.length <= 1) return null;
+  const lista = document.getElementById('plan-equipe-lista');
+  return opcoes.filter(o => { const c = lista.querySelector(`[data-eq-check][data-eq-id="${o.id}"]`); return c && c.checked; })
+    .map(o => {
+      const h = lista.querySelector(`[data-eq-horas][data-eq-id="${o.id}"]`);
+      return { consultorId: o.id, nome: o.nome, horas: Number(String(h.value).replace(',','.')) || 0 };
+    });
+}
+
+function atualizarTotalEquipe(){
+  const el = document.getElementById('plan-equipe-total');
+  const equipe = lerEquipePlanejamento();
+  if(!el || !equipe) return;
+  const total = somaHoras(equipe);
+  el.textContent = equipe.length
+    ? `Cada visita consome ${total}h da carga contratada (${equipe.map(p => `${p.nome.split(' ')[0]} ${p.horas}h`).join(' + ')}).`
+    : 'Selecione ao menos um consultor.';
+}
+
+// Texto "Datas selecionadas", estado dos botões e barra de ações sobre datas já planejadas.
+function atualizarPainelSelecao(){
+  atualizarOpcoesEtapaPlanejamento();
+  const cls = classificarSelecao(state, selectedDates);
+  // nunca deixa uma data realizada na seleção (defensivo: ex. visita registrada depois de selecionar)
+  cls.realizadas.forEach(iso => selectedDates.delete(iso));
+  const bloqueado = planejamentoBloqueado();
+  const fmt = lista => lista.map(fmtDateBR).join(', ');
+  const partes = [];
+  if(cls.novas.length) partes.push(`<strong>Para planejar (${cls.novas.length}):</strong> ${fmt(cls.novas)}`);
+  if(cls.removiveis.length) partes.push(`<strong>Já planejadas (${cls.removiveis.length}):</strong> ${fmt(cls.removiveis)}`);
+  document.getElementById('plan-sel-resumo').innerHTML = partes.length
+    ? partes.join('<br>')
+    : 'Clique nas datas do calendário para selecioná-las. Nada é gravado até você confirmar.';
+  const btnAdd = document.getElementById('btn-plan-adicionar');
+  btnAdd.disabled = bloqueado || !cls.novas.length;
+  btnAdd.textContent = cls.novas.length ? `Adicionar visitas selecionadas (${cls.novas.length})` : 'Adicionar visitas selecionadas';
+  const btnRem = document.getElementById('btn-plan-remover');
+  btnRem.disabled = !cls.removiveis.length;
+  btnRem.textContent = cls.removiveis.length ? `Remover do planejamento (${cls.removiveis.length})` : 'Remover do planejamento';
+  document.getElementById('btn-plan-limpar-selecao').disabled = !selectedDates.size;
+
+  const comEquipe = participantesOptions().length > 1;
+  document.getElementById('plan-bulk-bar').classList.toggle('hidden', !cls.removiveis.length);
+  document.getElementById('plan-bulk-count').textContent = `${cls.removiveis.length} data(s) já planejada(s) selecionada(s)`;
+  document.getElementById('btn-bulk-participantes').classList.toggle('hidden', !comEquipe);
+  // Com equipe, o total do dia é a soma das horas de cada consultor — editado em "Editar participantes".
+  document.getElementById('btn-bulk-horas').classList.toggle('hidden', comEquipe);
+  document.getElementById('btn-bulk-reagendar').classList.toggle('hidden', !(cls.removiveis.length === 1 && !cls.novas.length));
+}
+
+// Resumo por consultor (planejado ainda não realizado + realizado), com a
+// mesma regra de atribuição do painel/gestor (participantes[] ou 100% do dono).
+function renderResumoEquipe(){
+  const wrap = document.getElementById('plan-equipe-resumo');
+  if(!wrap) return;
+  const opcoes = participantesOptions();
+  const linhas = resumoPorConsultor(state, opcoes, assessoriaRow.owner_id);
+  if(opcoes.length <= 1 && !state.visitas.concat(state.visitasPlanejadas).some(e => Array.isArray(e.participantes))){
+    wrap.classList.add('hidden'); wrap.innerHTML = ''; return;
+  }
+  wrap.classList.remove('hidden');
+  wrap.innerHTML = '<h4>Equipe da assessoria</h4>' + linhas.map(l => `
+    <div class="plan-equipe-card"><strong>${escapeHtml(l.nome)}</strong>
+      <span>Planejado: <strong>${l.planejado}h</strong> · Realizado: <strong>${l.realizado}h</strong></span></div>`).join('');
+}
+
+// Cria uma visita planejada por data livre selecionada — mesma etapa, mesma
+// equipe, mesmas horas — numa única operação.
+let adicionandoSelecionadas = false;
+async function adicionarSelecionadas(){
+  if(!isOwner || planejamentoBloqueado() || adicionandoSelecionadas) return;
+  adicionandoSelecionadas = true;
+  try { await adicionarSelecionadasInterno(); } finally { adicionandoSelecionadas = false; }
+}
+async function adicionarSelecionadasInterno(){
+  const { novas } = classificarSelecao(state, selectedDates);
+  if(!novas.length){ mostrarMsgPlanejamento('Nenhuma data livre selecionada.', 'erro'); return; }
+
+  const equipe = lerEquipePlanejamento();
+  let horas = 0;
+  if(equipe){
+    if(!equipe.length){ mostrarMsgPlanejamento('Selecione ao menos um consultor da equipe.', 'erro'); return; }
+    if(equipe.some(p => !(p.horas > 0))){ mostrarMsgPlanejamento('Informe as horas de cada consultor selecionado (maior que zero).', 'erro'); return; }
+    horas = somaHoras(equipe);
   } else {
-    horas = Number(String(result.values.horas).trim().replace(',','.'));
-    if(!Number.isFinite(horas) || horas <= 0){ alert('Informe um número de horas válido.'); return; }
+    horas = Number(String(document.getElementById('plan-sel-horas').value).replace(',','.'));
+    if(!Number.isFinite(horas) || horas <= 0){ mostrarMsgPlanejamento('Informe um número de horas válido.', 'erro'); return; }
   }
-  const deslocamentoInput = Number(String(result.values.deslocamento || '').trim().replace(',','.'));
-  const deslocamentoHoras = Number.isFinite(deslocamentoInput) && deslocamentoInput > 0 ? Math.min(2, deslocamentoInput) : undefined;
+  const deslocInput = Number(String(document.getElementById('plan-sel-desloc').value || '').replace(',','.'));
+  const deslocamentoHoras = Number.isFinite(deslocInput) && deslocInput > 0 ? Math.min(2, deslocInput) : undefined;
 
-  if (usaParticipantes) {
-    const conflitos = await checarConflitosParticipantes(iso, participantes);
-    if (conflitos.length) {
+  if(equipe){
+    const avisos = [];
+    for(const iso of novas){
+      const a = await checarConflitosParticipantes(iso, equipe);
+      if(a.length) avisos.push(`${fmtDateBR(iso)}: ${a.join('; ')}`);
+    }
+    if(avisos.length){
       const confirmado = await showActionPanel({
         title: 'Conflito de agenda',
-        subtitle: conflitos.join('\n'),
+        subtitle: avisos.join('\n'),
         actions: [
           { label:'Planejar mesmo assim', style:'danger', value:'sim' },
           { label:'Cancelar', style:'ghost', value:'nao' }
         ]
       });
-      if (!confirmado || confirmado.action !== 'sim') return;
+      if(!confirmado || confirmado.action !== 'sim') return;
     }
   }
 
-  const novaEntrada = { id: makeId(), dataISO: iso, horas, deslocamentoHoras };
-  if (usaParticipantes) novaEntrada.participantes = participantes;
-  state.visitasPlanejadas.push(novaEntrada);
+  const { criadas, puladas } = criarEntradasPlanejadas({
+    state, datas: novas,
+    // "Automática" (vazio) ou etapa já concluída: sem etapaId — a previsão distribui pelas etapas em aberto.
+    etapaId: (v => etapaAbertaParaPlanejar(v) ? v : undefined)(document.getElementById('plan-etapa').value),
+    participantes: equipe, horas, deslocamentoHoras, novoId: makeId
+  });
+  state.visitasPlanejadas.push(...criadas);
   state.visitasPlanejadas.sort((a,b) => a.dataISO.localeCompare(b.dataISO));
+  selectedDates.clear();
   renderPlanejamento();
+  renderTimeline();
   saveState();
+  const consumo = somaHoras([{ horas: horas * criadas.length }]);
+  mostrarMsgPlanejamento(
+    `${criadas.length} visita(s) planejada(s), ${horas}h cada (${consumo}h da carga contratada).` +
+    (puladas.length ? ` ${puladas.length} data(s) pulada(s) por já terem planejamento ou visita.` : ''), 'ok');
+}
+
+// Remove SÓ planejamento ainda não realizado nas datas selecionadas. Visita
+// realizada, horas reais, lançamentos e histórico não são tocados (a função
+// pura só lê state.visitas pra saber o que preservar).
+async function removerSelecionadasDoPlanejamento(){
+  if(!isOwner) return;
+  const { removiveis } = classificarSelecao(state, selectedDates);
+  if(!removiveis.length){ mostrarMsgPlanejamento('Nenhuma data já planejada selecionada.', 'erro'); return; }
+  const n = removiveis.length;
+  const confirmado = await showActionPanel({
+    title: 'Remover do planejamento?',
+    subtitle: `Serão removidas ${n} ${n === 1 ? 'visita planejada' : 'visitas planejadas'} ainda não realizada${n === 1 ? '' : 's'}. Visitas realizadas e histórico serão preservados.`,
+    actions: [
+      { label:'Remover', style:'danger', value:'sim' },
+      { label:'Cancelar', style:'ghost', value:'nao' }
+    ]
+  });
+  if(!confirmado || confirmado.action !== 'sim') return;
+  const r = removerPlanejadasNaoRealizadas(state, removiveis);
+  state.visitasPlanejadas = r.visitasPlanejadas;
+  selectedDates.clear();
+  renderPlanejamento();
+  renderTimeline();
+  saveState();
+  mostrarMsgPlanejamento(`${r.removidas.length} visita(s) planejada(s) removida(s).`, 'ok');
 }
 
 // Checa, pra cada participante marcado, se ele já está comprometido em outro
@@ -1732,14 +1912,6 @@ async function checarConflitosParticipantes(iso, participantes, ignorarAssessori
   return avisos;
 }
 
-function toggleSelectionMode(){
-  if(!isOwner) return;
-  selectionMode = !selectionMode;
-  if(!selectionMode) selectedDates.clear();
-  document.getElementById('btn-selecionar-multiplos').textContent = selectionMode ? '✕ Cancelar seleção múltipla' : '☑ Selecionar vários dias';
-  renderPlanejamento();
-}
-
 async function bulkSetHours(){
   if(!isOwner || !selectedDates.size) return;
   const result = await showActionPanel({
@@ -1764,17 +1936,15 @@ async function bulkSetHours(){
 
   selectedDates.forEach(iso => {
     const existing = state.visitasPlanejadas.find(p => p.dataISO === iso);
-    if(existing){
+    // só edita planejamento já existente (criar é "Adicionar visitas selecionadas");
+    // entrada com participantes[] tem o total definido pela soma deles — usar "Editar participantes".
+    if(existing && !(Array.isArray(existing.participantes) && existing.participantes.length)){
       existing.horas = horas;
       if(alterarDeslocamento) existing.deslocamentoHoras = deslocamentoHoras;
-    } else {
-      state.visitasPlanejadas.push({ id: makeId(), dataISO: iso, horas, deslocamentoHoras: alterarDeslocamento ? deslocamentoHoras : undefined });
     }
   });
   state.visitasPlanejadas.sort((a,b) => a.dataISO.localeCompare(b.dataISO));
   selectedDates.clear();
-  selectionMode = false;
-  document.getElementById('btn-selecionar-multiplos').textContent = '☑ Selecionar vários dias';
   renderPlanejamento();
   saveState();
 }
@@ -1839,21 +2009,8 @@ async function editarParticipantesEntradas(entradas){
     entrada.horas = horasTotal;
   });
   selectedDates.clear();
-  selectionMode = false;
-  document.getElementById('btn-selecionar-multiplos').textContent = '☑ Selecionar vários dias';
   renderPlanejamento();
   renderTimeline();
-  saveState();
-}
-
-function bulkDelete(){
-  if(!isOwner || !selectedDates.size) return;
-  if(!confirm(`Remover o planejamento dos ${selectedDates.size} dia(s) selecionado(s)? As demais datas planejadas não são afetadas.`)) return;
-  state.visitasPlanejadas = state.visitasPlanejadas.filter(p => !selectedDates.has(p.dataISO));
-  selectedDates.clear();
-  selectionMode = false;
-  document.getElementById('btn-selecionar-multiplos').textContent = '☑ Selecionar vários dias';
-  renderPlanejamento();
   saveState();
 }
 
@@ -1895,8 +2052,6 @@ async function bulkMudarDiaSemana(){
   });
   state.visitasPlanejadas.sort((a,b) => a.dataISO.localeCompare(b.dataISO));
   selectedDates.clear();
-  selectionMode = false;
-  document.getElementById('btn-selecionar-multiplos').textContent = '☑ Selecionar vários dias';
   renderPlanejamento();
   if(movidos) saveState();
 
@@ -1908,19 +2063,33 @@ async function bulkMudarDiaSemana(){
 
 function cancelSelection(){
   selectedDates.clear();
-  selectionMode = false;
-  document.getElementById('btn-selecionar-multiplos').textContent = '☑ Selecionar vários dias';
+  mostrarMsgPlanejamento('');
   renderPlanejamento();
 }
 
-function limparPlanejamento(){
+// Remove todo o planejamento FUTURO (ainda não realizado) desta assessoria.
+// Planejamento de data que já tem visita realizada fica (não é "futuro"), e
+// visitas realizadas, horas reais, lançamentos e histórico nunca são tocados.
+async function limparPlanejamento(){
   if(!isOwner) return;
-  if(!state.visitasPlanejadas.length){ alert('Não há nenhuma data planejada nesta assessoria.'); return; }
-  if(!confirm(`Remover todas as ${state.visitasPlanejadas.length} data(s) planejada(s) desta assessoria? Visitas já registradas não são afetadas.`)) return;
-  state.visitasPlanejadas = [];
+  const previa = removerPlanejadasNaoRealizadas(state, null);
+  const n = previa.removidas.length;
+  if(!n){ mostrarMsgPlanejamento('Não há nenhuma visita planejada ainda não realizada nesta assessoria.', 'erro'); return; }
+  const confirmado = await showActionPanel({
+    title: 'Limpar planejamento?',
+    subtitle: `Serão removidas ${n} ${n === 1 ? 'visita planejada' : 'visitas planejadas'} ainda não realizada${n === 1 ? '' : 's'}. Visitas realizadas e histórico serão preservados.`,
+    actions: [
+      { label:'Limpar planejamento', style:'danger', value:'sim' },
+      { label:'Cancelar', style:'ghost', value:'nao' }
+    ]
+  });
+  if(!confirmado || confirmado.action !== 'sim') return;
+  state.visitasPlanejadas = previa.visitasPlanejadas;
   selectedDates.clear();
   renderPlanejamento();
+  renderTimeline();
   saveState();
+  mostrarMsgPlanejamento(`${n} visita(s) planejada(s) removida(s).`, 'ok');
 }
 
 function gerarDatasPlanejadas(){
@@ -2005,6 +2174,10 @@ function prefillFormForNew(){
   fillFromEtapa();
   document.getElementById('field-data').value = new Date().toISOString().slice(0,10);
   const planejadaHoje = state.visitasPlanejadas.find(p => p.dataISO === document.getElementById('field-data').value);
+  if(planejadaHoje && etapaAbertaParaPlanejar(planejadaHoje.etapaId)){
+    sel.value = planejadaHoje.etapaId;
+    fillFromEtapa();
+  }
   document.getElementById('field-deslocamento').value = (planejadaHoje && planejadaHoje.deslocamentoHoras) || '';
   document.getElementById('field-etapa2-toggle').checked = false;
   document.getElementById('etapa2-fields').classList.add('hidden');
@@ -2382,6 +2555,7 @@ function applyRoleUI(){
   document.getElementById('porte-select').classList.toggle('hidden', !isOwner || !programaEhBP());
   document.getElementById('prazos-bp-card').classList.toggle('hidden', !isOwner || !programaEhBP());
   document.getElementById('plan-generator').classList.toggle('hidden', !isOwner);
+  document.getElementById('plan-composer').classList.toggle('hidden', !isOwner);
   applyPorteGate();
 }
 
@@ -2401,7 +2575,8 @@ function applyPorteGate(){
   document.getElementById('mover-aviso-pendente-card').classList.toggle('hidden', !moverPendenteDeConfiguracao());
   document.getElementById('btn-toggle-form').disabled = bloqueado;
   document.getElementById('btn-gerar-datas').disabled = bloqueado;
-  document.getElementById('btn-selecionar-multiplos').disabled = bloqueado;
+  ['plan-etapa','plan-sel-horas','plan-sel-desloc'].forEach(id => { document.getElementById(id).disabled = bloqueado; });
+  document.querySelectorAll('#plan-equipe-lista input').forEach(el => { el.disabled = bloqueado; });
   document.getElementById('plan-inicio').disabled = bloqueado;
   document.getElementById('plan-horas').disabled = bloqueado;
   document.getElementById('plan-deslocamento').disabled = bloqueado;
@@ -2744,7 +2919,6 @@ document.getElementById('plan-next').addEventListener('click', () => {
 });
 document.getElementById('btn-gerar-datas').addEventListener('click', gerarDatasPlanejadas);
 document.getElementById('btn-limpar-plan').addEventListener('click', limparPlanejamento);
-document.getElementById('btn-selecionar-multiplos').addEventListener('click', toggleSelectionMode);
 document.getElementById('btn-bulk-horas').addEventListener('click', bulkSetHours);
 document.getElementById('btn-bulk-participantes').addEventListener('click', () => {
   const entradas = Array.from(selectedDates)
@@ -2754,8 +2928,17 @@ document.getElementById('btn-bulk-participantes').addEventListener('click', () =
   editarParticipantesEntradas(entradas);
 });
 document.getElementById('btn-bulk-dia-semana').addEventListener('click', bulkMudarDiaSemana);
-document.getElementById('btn-bulk-excluir').addEventListener('click', bulkDelete);
-document.getElementById('btn-bulk-cancelar').addEventListener('click', cancelSelection);
+document.getElementById('btn-bulk-reagendar').addEventListener('click', async () => {
+  const iso = Array.from(selectedDates)[0];
+  const entrada = state.visitasPlanejadas.find(p => p.dataISO === iso);
+  if(!entrada) return;
+  await reagendarEntrada(entrada, iso);
+  selectedDates.clear();
+  renderPlanejamento();
+});
+document.getElementById('btn-plan-adicionar').addEventListener('click', adicionarSelecionadas);
+document.getElementById('btn-plan-remover').addEventListener('click', removerSelecionadasDoPlanejamento);
+document.getElementById('btn-plan-limpar-selecao').addEventListener('click', cancelSelection);
 
 document.getElementById('btn-toggle-form').addEventListener('click', () => {
   if(!isOwner) return;
@@ -2974,6 +3157,7 @@ async function boot(){
   normalizeVisitas();
   recomputeEtapas();
   aplicarConclusaoAutomatica();
+  if(isOwner) renderComposerPlanejamento();
   document.getElementById('plan-inicio').value = todayISO();
   renderKPIs();
   renderEtapas();
