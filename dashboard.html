@@ -320,19 +320,60 @@ h1{margin:0;font-size:22px;font-weight:800}
 .cal-sel-nova{background:repeating-linear-gradient(45deg,#fff 0 4px,#e3ebf7 4px 8px);color:var(--navy);font-weight:800;cursor:pointer;box-shadow:inset 0 0 0 2px var(--navy)}
 .cal-sel-remover{box-shadow:inset 0 0 0 2px var(--danger)}
 .cal-cell:not(.cal-empty):not(.cal-head):not(.cal-ocupada):not(.cal-compensacao):not(.cal-feriado){cursor:pointer}
-.plan-composer{border:1px solid var(--border);border-radius:10px;padding:12px 14px;margin-bottom:12px;background:#fbfcfe}
-.plan-composer-grid{display:flex;gap:14px;flex-wrap:wrap;align-items:flex-end;margin-bottom:10px}
-.plan-equipe-title{display:block;font-size:11px;font-weight:800;color:var(--navy);text-transform:uppercase;letter-spacing:.4px;margin-bottom:6px}
-.plan-equipe-linha{display:flex;align-items:center;gap:10px;margin-bottom:6px;font-size:13px}
-.plan-equipe-linha label{display:flex;align-items:center;gap:6px;min-width:220px;font-weight:600;text-transform:none;cursor:pointer}
-.plan-equipe-linha input[type=number]{width:70px}
-.plan-equipe-total{font-size:12px;color:var(--muted);margin:4px 0 10px}
-.plan-sel-resumo{font-size:12.5px;color:var(--text);margin:8px 0 10px;line-height:1.5}
-.plan-composer-actions{display:flex;gap:8px;flex-wrap:wrap}
-.plan-composer-actions .btn:disabled{opacity:.4;cursor:not-allowed;filter:grayscale(.4)}
-.plan-sel-msg{font-size:12px;margin-top:8px;color:var(--muted);min-height:16px}
+/* Área "Planejar visitas" (composer): 3 blocos (etapa, equipe, datas) + barra de ações. Só visual. */
+.plan-composer{border:1px solid var(--border);border-radius:12px;padding:14px;margin-bottom:14px;background:#f4f8fc}
+.plan-blocos{display:flex;flex-wrap:wrap;gap:12px;margin-bottom:12px}
+.plan-bloco{flex:1 1 280px;min-width:0;background:#fff;border:1px solid var(--border);border-radius:10px;padding:12px 14px}
+.plan-bloco-equipe{flex:1.6 1 360px}
+.plan-bloco-datas{flex:1 1 100%}
+.plan-bloco-titulo{display:flex;align-items:center;gap:8px;margin:0 0 10px;font-size:11px;font-weight:800;letter-spacing:.5px;text-transform:uppercase;color:var(--navy)}
+.plan-bloco-titulo::before{content:'';width:3px;height:13px;border-radius:2px;background:var(--blue)}
+.plan-bloco-linha{display:flex;flex-wrap:wrap;gap:12px;margin-top:12px}
+.plan-bloco-linha .field{flex:1 1 130px}
+.plan-equipe-linha{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 10px;margin-bottom:6px;border:1px solid var(--border);border-radius:8px;background:#fbfcfe;transition:background .12s,border-color .12s}
+.plan-equipe-linha:has([data-eq-check]:checked){background:#eef4fb;border-color:#bfd3e5}
+.plan-equipe-linha:has([data-eq-check]:not(:checked)) .plan-eq-nome{color:var(--muted);font-weight:600}
+.plan-eq-nome{display:flex;align-items:center;gap:10px;flex:1 1 auto;min-width:0;margin:0;font-size:13.5px;font-weight:800;color:var(--navy);cursor:pointer}
+.plan-eq-nome input{flex:none;width:16px;height:16px;margin:0;cursor:pointer;accent-color:var(--blue)}
+.plan-eq-nome span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.plan-eq-horas{display:flex;align-items:center;gap:6px;flex:none;font-size:12px;font-weight:800;color:var(--muted)}
+.plan-eq-horas input{width:66px;padding:6px 8px;text-align:right;font-weight:800;color:var(--navy);border:1px solid var(--border);border-radius:var(--radius-sm);font-family:inherit}
+.plan-eq-horas input:focus{outline:none;border-color:var(--blue);box-shadow:0 0 0 3px rgba(47,117,181,.12)}
+.plan-eq-horas input:disabled{background:#f1f4f8;color:var(--muted)}
+.plan-carga{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-top:10px;padding:10px 12px;border-radius:10px;background:#eaf2fb;border:1px solid #bfd3e5}
+.plan-carga-valor{display:flex;flex-direction:column;line-height:1.1}
+.plan-carga-rotulo{font-size:9.5px;font-weight:800;letter-spacing:.5px;text-transform:uppercase;color:var(--muted)}
+.plan-carga-valor strong{font-size:24px;font-weight:800;color:var(--navy)}
+.plan-carga-detalhe{font-size:12px;color:var(--navy);line-height:1.45}
+.plan-carga-detalhe small{display:block;color:var(--muted);font-size:11px}
+.plan-carga-vazio{margin-top:10px;padding:9px 12px;border-radius:10px;background:var(--amberbg);color:var(--amber);font-size:12px;font-weight:700}
+.plan-sel-grupo+.plan-sel-grupo{margin-top:12px}
+.plan-sel-grupo-titulo{display:flex;align-items:center;gap:8px;margin-bottom:6px;font-size:10.5px;font-weight:800;letter-spacing:.5px;text-transform:uppercase;color:var(--muted)}
+.plan-sel-contagem{min-width:22px;padding:1px 8px;border-radius:var(--radius-pill);font-size:11px;font-weight:800;text-align:center;color:#fff;background:var(--navy)}
+.plan-sel-grupo-ja .plan-sel-contagem{background:#1e40af}
+.plan-chips{display:flex;flex-wrap:wrap;gap:6px;max-height:116px;overflow-y:auto;padding:2px}
+.plan-chip{padding:4px 11px;border-radius:var(--radius-pill);font-size:12px;font-weight:700;font-variant-numeric:tabular-nums;color:var(--navy);border:1.5px solid var(--navy);background:repeating-linear-gradient(45deg,#fff 0 4px,#e3ebf7 4px 8px)}
+.plan-chip-ja{color:#1e40af;border-color:var(--danger);background:#dbeafe}
+.plan-sel-vazio{font-size:12.5px;line-height:1.5;color:var(--muted)}
+.plan-composer-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.plan-composer-actions .btn{border:1px solid var(--border)}
+.plan-composer-actions .btn-primary{border-color:var(--blue);padding:10px 18px;font-size:13px;font-weight:800;box-shadow:0 2px 6px rgba(47,117,181,.25)}
+.plan-composer-actions .plan-btn-sec{background:#fff;color:var(--danger);border-color:#f0b4b0}
+.plan-composer-actions .plan-btn-ghost{background:transparent;border-color:transparent;color:var(--muted)}
+.plan-composer-actions .plan-btn-ghost:hover{background:#e8eef5}
+.plan-composer-actions .plan-btn-aviso{margin-left:auto;background:transparent;border-color:transparent;color:#b45a52}
+.plan-composer-actions .plan-btn-aviso:hover{background:#fdeceb}
+.plan-composer-actions .btn:disabled{opacity:.4;cursor:not-allowed;filter:grayscale(.4);box-shadow:none}
+.plan-sel-msg{font-size:12px;margin-top:10px;color:var(--muted);min-height:16px}
 .plan-sel-msg.erro{color:var(--danger);font-weight:700}
 .plan-sel-msg.ok{color:var(--green);font-weight:700}
+@media(max-width:640px){
+  .plan-composer{padding:10px}
+  .plan-bloco{flex-basis:100%;padding:10px 12px}
+  .plan-composer-actions .btn{flex:1 1 100%;justify-content:center}
+  .plan-composer-actions .plan-btn-aviso{margin-left:0}
+  .plan-chips{max-height:150px}
+}
 .plan-legend i.dot-sel-nova{background:repeating-linear-gradient(45deg,#fff 0 3px,#e3ebf7 3px 6px);box-shadow:inset 0 0 0 1.5px var(--navy)}
 .plan-legend i.dot-sel-remover{background:#dbeafe;box-shadow:inset 0 0 0 1.5px var(--danger)}
 .plan-equipe-resumo{margin-top:12px;border-top:1px dashed var(--border);padding-top:10px}
@@ -574,31 +615,39 @@ h1{margin:0;font-size:22px;font-weight:800}
       </div>
     </div>
     <div id="plan-composer" class="plan-composer hidden">
-      <div class="plan-composer-grid">
-        <div class="field">
-          <label for="plan-etapa">Etapa</label>
-          <select id="plan-etapa"></select>
-        </div>
-        <div class="field" id="plan-single-horas-wrap">
-          <label for="plan-sel-horas">Horas por visita</label>
-          <input type="number" id="plan-sel-horas" value="8" min="0.5" step="0.5">
-        </div>
-        <div class="field">
-          <label for="plan-sel-desloc" title="Horas de deslocamento previstas, fora da carga horária da assessoria — vão pro banco de horas">Deslocamento (opcional, até 2h)</label>
-          <input type="number" id="plan-sel-desloc" min="0" max="2" step="0.5" placeholder="0">
-        </div>
+      <div class="plan-blocos">
+        <section class="plan-bloco plan-bloco-etapa">
+          <h4 class="plan-bloco-titulo">Etapa</h4>
+          <div class="field">
+            <label for="plan-etapa">Etapa das visitas</label>
+            <select id="plan-etapa"></select>
+          </div>
+          <div class="plan-bloco-linha">
+            <div class="field" id="plan-single-horas-wrap">
+              <label for="plan-sel-horas">Horas por visita</label>
+              <input type="number" id="plan-sel-horas" value="8" min="0.5" step="0.5">
+            </div>
+            <div class="field">
+              <label for="plan-sel-desloc" title="Horas de deslocamento previstas, fora da carga horária da assessoria — vão pro banco de horas">Deslocamento (opcional, até 2h)</label>
+              <input type="number" id="plan-sel-desloc" min="0" max="2" step="0.5" placeholder="0">
+            </div>
+          </div>
+        </section>
+        <section class="plan-bloco plan-bloco-equipe hidden" id="plan-equipe-wrap">
+          <h4 class="plan-bloco-titulo">Equipe da assessoria</h4>
+          <div id="plan-equipe-lista"></div>
+          <div id="plan-equipe-total"></div>
+        </section>
+        <section class="plan-bloco plan-bloco-datas">
+          <h4 class="plan-bloco-titulo">Datas selecionadas</h4>
+          <div id="plan-sel-resumo"></div>
+        </section>
       </div>
-      <div id="plan-equipe-wrap" class="hidden">
-        <label class="plan-equipe-title">Equipe da assessoria</label>
-        <div id="plan-equipe-lista"></div>
-        <div class="plan-equipe-total" id="plan-equipe-total"></div>
-      </div>
-      <div class="plan-sel-resumo" id="plan-sel-resumo"></div>
       <div class="plan-composer-actions">
         <button type="button" class="btn btn-primary" id="btn-plan-adicionar" disabled>Adicionar visitas selecionadas</button>
-        <button type="button" class="btn btn-danger" id="btn-plan-remover" disabled>Remover do planejamento</button>
-        <button type="button" class="btn" id="btn-plan-limpar-selecao" disabled>Limpar seleção</button>
-        <button type="button" class="btn" id="btn-limpar-plan">Limpar planejamento</button>
+        <button type="button" class="btn plan-btn-sec" id="btn-plan-remover" disabled>Remover do planejamento</button>
+        <button type="button" class="btn plan-btn-ghost" id="btn-plan-limpar-selecao" disabled>Limpar seleção</button>
+        <button type="button" class="btn plan-btn-aviso" id="btn-limpar-plan">Limpar planejamento</button>
       </div>
       <div class="plan-sel-msg" id="plan-sel-msg" role="status"></div>
     </div>
@@ -1696,8 +1745,8 @@ function renderComposerPlanejamento(){
   const lista = document.getElementById('plan-equipe-lista');
   lista.innerHTML = comEquipe ? opcoes.map(o => `
       <div class="plan-equipe-linha">
-        <label><input type="checkbox" data-eq-check data-eq-id="${escapeAttr(o.id)}" checked> ${escapeHtml(o.nome)}</label>
-        <input type="number" min="0.5" step="0.5" value="8" data-eq-horas data-eq-id="${escapeAttr(o.id)}" aria-label="Horas por visita de ${escapeAttr(o.nome)}"> h
+        <label class="plan-eq-nome"><input type="checkbox" data-eq-check data-eq-id="${escapeAttr(o.id)}" checked><span title="${escapeAttr(o.nome)}">${escapeHtml(o.nome)}</span></label>
+        <span class="plan-eq-horas"><input type="number" min="0.5" step="0.5" value="8" data-eq-horas data-eq-id="${escapeAttr(o.id)}" aria-label="Horas por visita de ${escapeAttr(o.nome)}">h</span>
       </div>`).join('') : '';
   lista.querySelectorAll('[data-eq-check]').forEach(chk => chk.addEventListener('change', () => {
     const h = lista.querySelector(`[data-eq-horas][data-eq-id="${chk.dataset.eqId}"]`);
@@ -1748,9 +1797,12 @@ function atualizarTotalEquipe(){
   const equipe = lerEquipePlanejamento();
   if(!el || !equipe) return;
   const total = somaHoras(equipe);
-  el.textContent = equipe.length
-    ? `Cada visita consome ${total}h da carga contratada (${equipe.map(p => `${p.nome.split(' ')[0]} ${p.horas}h`).join(' + ')}).`
-    : 'Selecione ao menos um consultor.';
+  el.innerHTML = equipe.length
+    ? `<div class="plan-carga">
+        <div class="plan-carga-valor"><span class="plan-carga-rotulo">Carga por visita</span><strong>${total} h</strong></div>
+        <div class="plan-carga-detalhe">${equipe.map(p => `${escapeHtml(p.nome.split(' ')[0])} ${p.horas}h`).join(' + ')}<small>Cada visita consome ${total}h da carga contratada.</small></div>
+      </div>`
+    : '<div class="plan-carga-vazio">Selecione ao menos um consultor.</div>';
 }
 
 // Texto "Datas selecionadas", estado dos botões e barra de ações sobre datas já planejadas.
@@ -1760,13 +1812,16 @@ function atualizarPainelSelecao(){
   // nunca deixa uma data realizada na seleção (defensivo: ex. visita registrada depois de selecionar)
   cls.realizadas.forEach(iso => selectedDates.delete(iso));
   const bloqueado = planejamentoBloqueado();
-  const fmt = lista => lista.map(fmtDateBR).join(', ');
-  const partes = [];
-  if(cls.novas.length) partes.push(`<strong>Para planejar (${cls.novas.length}):</strong> ${fmt(cls.novas)}`);
-  if(cls.removiveis.length) partes.push(`<strong>Já planejadas (${cls.removiveis.length}):</strong> ${fmt(cls.removiveis)}`);
+  // Datas como chips "dd/mm" (com o ano só se a seleção atravessar mais de um ano).
+  const maisDeUmAno = new Set([...cls.novas, ...cls.removiveis].map(iso => iso.slice(0, 4))).size > 1;
+  const chips = (lista, extra) => lista.map(iso => `<span class="plan-chip${extra}" title="${fmtDateBR(iso)}">${fmtDateBR(iso).slice(0, maisDeUmAno ? 10 : 5)}</span>`).join('');
+  const grupo = (titulo, lista, classe, extra) => lista.length
+    ? `<div class="plan-sel-grupo ${classe}"><div class="plan-sel-grupo-titulo">${titulo}<span class="plan-sel-contagem">${lista.length}</span></div><div class="plan-chips">${chips(lista, extra)}</div></div>`
+    : '';
+  const partes = [grupo('Para planejar', cls.novas, 'plan-sel-grupo-nova', ''), grupo('Já planejadas', cls.removiveis, 'plan-sel-grupo-ja', ' plan-chip-ja')].filter(Boolean);
   document.getElementById('plan-sel-resumo').innerHTML = partes.length
-    ? partes.join('<br>')
-    : 'Clique nas datas do calendário para selecioná-las. Nada é gravado até você confirmar.';
+    ? partes.join('')
+    : '<div class="plan-sel-vazio">Clique nas datas do calendário para selecioná-las. Nada é gravado até você confirmar.</div>';
   const btnAdd = document.getElementById('btn-plan-adicionar');
   btnAdd.disabled = bloqueado || !cls.novas.length;
   btnAdd.textContent = cls.novas.length ? `Adicionar visitas selecionadas (${cls.novas.length})` : 'Adicionar visitas selecionadas';
