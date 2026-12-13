@@ -20,6 +20,9 @@ grant usage on schema public, auth to authenticated;
 const A='00000000-0000-0000-0000-00000000000a', B='00000000-0000-0000-0000-00000000000b', C='00000000-0000-0000-0000-00000000000c', G='00000000-0000-0000-0000-0000000000f0';
 await db.exec(`insert into auth.users values ('${A}','a@x'),('${B}','b@x'),('${C}','c@x'),('${G}','g@x');
 insert into public.profiles values ('${A}','a@x','Ana A','consultor'),('${B}','b@x','Beto B','consultor'),('${C}','c@x','Caio C','consultor'),('${G}','g@x','Gabi G','gestor');`);
+// Default privileges do Supabase: funções novas em public já nascem com EXECUTE explícito
+// para anon/authenticated (é isso que faz "revoke ... from public" não bastar).
+await db.exec(`alter default privileges in schema public grant execute on functions to anon, authenticated;`);
 await db.exec(sql);
 await db.exec(sql); // idempotência
 await db.exec(`grant select,insert,update,delete on all tables in schema public to authenticated;`);
@@ -126,6 +129,17 @@ await as(A, async()=>{
   await expectErr('responsável não transfere a propriedade (RLS/trigger)',()=>q(`update treinamentos set owner_id='${B}' where id='${tid}'`),/responsável não pode|row-level/);
 });
 await expectErr('propriedade imutável também para superuser',()=>q(`update treinamentos set owner_id='${B}' where id='${tid}'`),/responsável não pode/);
+// permissões EXECUTE (com default privileges do Supabase simulados)
+const fx=async(role,fn)=>(await q(`select has_function_privilege('${role}','public.${fn}','execute') ok`)).rows[0].ok;
+for (const fn of ['is_treinamento_owner(uuid)','is_treinamento_instrutor(uuid)']) {
+  expect('anon SEM EXECUTE em '+fn, !(await fx('anon',fn)));
+  expect('authenticated COM EXECUTE em '+fn, await fx('authenticated',fn));
+}
+for (const fn of ['treinamentos_antes_gravar()','treinamento_instrutores_antes_inserir()','treinamento_instrutores_antes_remover()','treinamento_aulas_antes_gravar()','treinamento_aulas_antes_apagar()'])
+  expect('trigger fn sem EXECUTE direto p/ anon e authenticated: '+fn, !(await fx('anon',fn)) && !(await fx('authenticated',fn)));
+// anon não consegue nem chamar o helper
+await db.exec(`set role anon`); await expectErr('anon chamando is_treinamento_owner é negado',()=>q(`select public.is_treinamento_owner('${tid}')`),/permission denied/); await db.exec('reset role');
+// anon: tabela protegida (policy chama função sem EXECUTE -> negado)
 // anon sem acesso às funções
 const f=await q(`select has_function_privilege('anon','public.is_treinamento_owner(uuid)','execute') a, has_function_privilege('authenticated','public.is_treinamento_owner(uuid)','execute') b`); expect('EXECUTE: anon não, authenticated sim', !f.rows[0].a && f.rows[0].b);
 console.log(`\n${ok} ok, ${bad} falhas`); process.exit(bad?1:0);

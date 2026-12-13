@@ -152,6 +152,9 @@ as $$
   );
 $$;
 revoke execute on function public.is_treinamento_owner(uuid) from public;
+-- No Supabase, "from public" NÃO remove o grant explícito de anon (default
+-- privileges do projeto): revogar de anon explicitamente.
+revoke execute on function public.is_treinamento_owner(uuid) from anon;
 grant execute on function public.is_treinamento_owner(uuid) to authenticated;
 
 create or replace function public.is_treinamento_instrutor(target_id uuid)
@@ -167,12 +170,17 @@ as $$
   );
 $$;
 revoke execute on function public.is_treinamento_instrutor(uuid) from public;
+-- No Supabase, "from public" NÃO remove o grant explícito de anon (default
+-- privileges do projeto): revogar de anon explicitamente.
+revoke execute on function public.is_treinamento_instrutor(uuid) from anon;
 grant execute on function public.is_treinamento_instrutor(uuid) to authenticated;
 
 -- ============================================================
 -- Triggers de integridade (regras que não podem depender só do front)
--- Funções de trigger não precisam de EXECUTE pra quem dispara; revogado de
--- public por higiene.
+-- Funções de trigger não precisam de EXECUTE pra quem dispara (o Postgres não
+-- checa EXECUTE do invocador ao disparar um trigger); revogado de public, anon
+-- e authenticated (no Supabase, anon/authenticated recebem EXECUTE explícito
+-- por default privileges — "from public" sozinho não basta).
 -- ============================================================
 
 -- treinamentos: updated_at + concluido_em acompanha o status (nunca à mão) +
@@ -207,7 +215,7 @@ begin
   return new;
 end;
 $$;
-revoke execute on function public.treinamentos_antes_gravar() from public;
+revoke execute on function public.treinamentos_antes_gravar() from public, anon, authenticated;
 
 drop trigger if exists treinamentos_antes_gravar_trg on public.treinamentos;
 create trigger treinamentos_antes_gravar_trg
@@ -240,7 +248,7 @@ begin
   return new;
 end;
 $$;
-revoke execute on function public.treinamento_instrutores_antes_inserir() from public;
+revoke execute on function public.treinamento_instrutores_antes_inserir() from public, anon, authenticated;
 
 drop trigger if exists treinamento_instrutores_antes_inserir_trg on public.treinamento_instrutores;
 create trigger treinamento_instrutores_antes_inserir_trg
@@ -267,7 +275,7 @@ begin
   return old;
 end;
 $$;
-revoke execute on function public.treinamento_instrutores_antes_remover() from public;
+revoke execute on function public.treinamento_instrutores_antes_remover() from public, anon, authenticated;
 
 drop trigger if exists treinamento_instrutores_antes_remover_trg on public.treinamento_instrutores;
 create trigger treinamento_instrutores_antes_remover_trg
@@ -327,7 +335,7 @@ begin
   return new;
 end;
 $$;
-revoke execute on function public.treinamento_aulas_antes_gravar() from public;
+revoke execute on function public.treinamento_aulas_antes_gravar() from public, anon, authenticated;
 
 -- Aula realizada nunca é apagada — nem por quem ignora RLS (SQL Editor). A
 -- policy de DELETE já restringe o cliente a aulas não realizadas.
@@ -342,7 +350,7 @@ begin
   return old;
 end;
 $$;
-revoke execute on function public.treinamento_aulas_antes_apagar() from public;
+revoke execute on function public.treinamento_aulas_antes_apagar() from public, anon, authenticated;
 
 drop trigger if exists treinamento_aulas_antes_apagar_trg on public.treinamento_aulas;
 create trigger treinamento_aulas_antes_apagar_trg

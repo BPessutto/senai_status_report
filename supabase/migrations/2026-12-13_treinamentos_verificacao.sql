@@ -30,6 +30,14 @@ union all
 select 'funções auxiliares sem EXECUTE para anon',
        not has_function_privilege('anon', 'public.is_treinamento_owner(uuid)', 'execute')
        and not has_function_privilege('anon', 'public.is_treinamento_instrutor(uuid)', 'execute')
+       and not exists (
+         select 1 from pg_proc p
+          where p.pronamespace = 'public'::regnamespace
+            and p.proname in ('treinamentos_antes_gravar','treinamento_instrutores_antes_inserir',
+                              'treinamento_instrutores_antes_remover','treinamento_aulas_antes_gravar',
+                              'treinamento_aulas_antes_apagar')
+            and (has_function_privilege('anon', p.oid, 'execute')
+                 or has_function_privilege('authenticated', p.oid, 'execute')))
 union all
 select 'funções auxiliares com EXECUTE para authenticated',
        has_function_privilege('authenticated', 'public.is_treinamento_owner(uuid)', 'execute')
