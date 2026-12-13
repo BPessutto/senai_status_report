@@ -17,7 +17,7 @@
   .btn-danger-solid{background:var(--danger);color:#fff}
   .role-badge{display:inline-block;margin-top:8px;font-size:11px;font-weight:800;padding:4px 10px;border-radius:var(--radius-pill);background:var(--purplebg);color:var(--purple);border:1px solid #d9d0f5}
   .aviso{background:#eef1f5;border:1px solid var(--border);border-radius:8px;padding:9px 12px;font-size:12.5px;color:var(--navy);line-height:1.5;margin-bottom:12px}
-  .status{display:inline-block;font-size:10.5px;font-weight:800;padding:3px 9px;border-radius:var(--radius-pill);white-space:nowrap}
+  .status{display:inline-block;font-size:10.5px;font-weight:800;padding:4px 10px;border-radius:var(--radius-pill);white-space:nowrap}
   .status.planejado{background:#dbeafe;color:#1e40af}
   .status.em_andamento{background:#e0e7ff;color:#3730a3}
   .status.concluido{background:var(--greenbg);color:var(--green)}
@@ -67,7 +67,7 @@
   .part-nome input{flex:none;width:16px;height:16px;margin:0;accent-color:var(--blue)}
   .part-nome span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .part-campo label{display:block;font-size:9px;font-weight:800;letter-spacing:.3px;text-transform:uppercase;color:var(--muted);margin-bottom:2px}
-  .part-campo input{width:100%;border:1px solid var(--border);border-radius:6px;padding:6px 6px;font-family:inherit;font-size:12.5px;text-align:right;font-weight:700;color:var(--navy)}
+  .part-campo input{width:100%;border:1px solid var(--border);border-radius:6px;padding:7px 8px;font-family:inherit;font-size:12.5px;text-align:right;font-weight:700;color:var(--navy)}
   .part-campo input:disabled{background:#f1f4f8;color:var(--muted)}
   .part-cab{display:grid;grid-template-columns:minmax(0,1fr) 72px 72px;gap:8px;padding:0 10px;margin-bottom:4px;font-size:9px;font-weight:800;letter-spacing:.3px;text-transform:uppercase;color:var(--muted)}
   .part-cab span:nth-child(n+2){text-align:right}
@@ -107,7 +107,7 @@
   .aula-linha{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center;padding:5px 0;border-top:1px dashed #e5eaf0;font-size:12.5px}
   .aula-linha:first-of-type{border-top:0}
   .aula-info{min-width:0;overflow-wrap:anywhere}
-  .aula-estado{font-size:10.5px;font-weight:800;padding:2px 8px;border-radius:var(--radius-pill);margin-left:6px}
+  .aula-estado{font-size:10.5px;font-weight:800;padding:3px 10px;border-radius:var(--radius-pill);margin-left:6px}
   .aula-estado.real{background:var(--greenbg);color:var(--green)}
   .aula-estado.plan{background:#dbeafe;color:#1e40af}
   .aula-estado.atras{background:#fde2e1;color:var(--danger)}
@@ -184,12 +184,12 @@
       <div id="plan-bloqueio" class="aviso hidden"></div>
       <div class="blocos">
         <section class="bloco" id="bloco-part">
-          <h4 class="bloco-titulo">Instrutores da aula</h4>
+          <h2 class="bloco-titulo">Instrutores da aula</h2>
           <div id="part-lista"></div>
           <div class="dica">Cada instrutor tem as próprias horas e o próprio deslocamento (opcional, até 2h) — nada é dividido nem replicado automaticamente.</div>
         </section>
         <section class="bloco" id="bloco-cal">
-          <h4 class="bloco-titulo">Datas</h4>
+          <h2 class="bloco-titulo">Datas</h2>
           <div class="plan-legend">
             <span><i style="background:repeating-linear-gradient(45deg,#fff 0 3px,#e3ebf7 3px 6px);box-shadow:inset 0 0 0 1.5px var(--navy)"></i>Selecionada</span>
             <span><i style="background:#dbeafe"></i>Planejada</span>
