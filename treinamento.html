@@ -1,0 +1,681 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Treinamento</title>
+<link rel="stylesheet" href="js/shared.css">
+<style>
+  .header-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:14px;flex-wrap:wrap}
+  .link-btn{border:0;background:none;color:var(--blue);font-size:11.5px;font-weight:700;cursor:pointer;padding:0;font-family:inherit}
+  .link-btn:hover{text-decoration:underline}
+  .link-btn-danger{color:var(--danger)}
+  .link-btn:disabled{color:var(--muted);cursor:not-allowed;text-decoration:none}
+  a.btn{text-decoration:none}
+  .btn-sm{padding:7px 10px;font-size:11.5px}
+  .btn-line{border:1px solid var(--border)}
+  .btn-danger-solid{background:var(--danger);color:#fff}
+  .role-badge{display:inline-block;margin-top:8px;font-size:11px;font-weight:800;padding:4px 10px;border-radius:var(--radius-pill);background:var(--purplebg);color:var(--purple);border:1px solid #d9d0f5}
+  .aviso{background:#eef1f5;border:1px solid var(--border);border-radius:8px;padding:9px 12px;font-size:12.5px;color:var(--navy);line-height:1.5;margin-bottom:12px}
+  .status{display:inline-block;font-size:10.5px;font-weight:800;padding:3px 9px;border-radius:var(--radius-pill);white-space:nowrap}
+  .status.planejado{background:#dbeafe;color:#1e40af}
+  .status.em_andamento{background:#e0e7ff;color:#3730a3}
+  .status.concluido{background:var(--greenbg);color:var(--green)}
+  .status.cancelado{background:#e2e8f0;color:#475569}
+  .sub-titulo{margin:16px 0 8px;font-size:10.5px;font-weight:800;letter-spacing:.5px;text-transform:uppercase;color:var(--muted)}
+  .sub-titulo:first-child{margin-top:0}
+
+  /* Identificação */
+  .ident{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px 18px}
+  .ident dt{font-size:9.5px;font-weight:800;letter-spacing:.5px;text-transform:uppercase;color:var(--muted);margin:0 0 3px}
+  .ident dd{margin:0;font-size:13.5px;color:var(--text);overflow-wrap:anywhere}
+  .ident .largo{grid-column:1/-1}
+  .acoes{display:flex;gap:8px;flex-wrap:wrap}
+
+  /* Resumo de horas */
+  .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-bottom:14px}
+  .tile{border:1px solid #bfd3e5;border-radius:10px;padding:10px 12px;background:#eaf2fb;min-width:0}
+  .tile-rotulo{font-size:9.5px;font-weight:800;letter-spacing:.5px;text-transform:uppercase;color:var(--muted)}
+  .tile-valor{font-size:24px;font-weight:800;color:var(--navy);line-height:1.15}
+  .tile.realizado{background:var(--greenbg);border-color:#c8e6c9}
+  .tile.realizado .tile-valor{color:var(--green)}
+  .aviso-excesso{font-size:12px;color:var(--amber);background:var(--amberbg);border-radius:8px;padding:8px 12px;margin-bottom:12px;font-weight:700}
+  .tabela{width:100%;border-collapse:collapse;font-size:12.5px}
+  .tabela th{font-size:9.5px;font-weight:800;letter-spacing:.4px;text-transform:uppercase;color:var(--muted);text-align:right;padding:6px 8px;border-bottom:1px solid var(--border)}
+  .tabela th:first-child,.tabela td:first-child{text-align:left}
+  .tabela td{padding:7px 8px;text-align:right;border-bottom:1px solid #eef1f5;font-variant-numeric:tabular-nums}
+  .tabela-wrap{overflow-x:auto}
+
+  /* Equipe */
+  .equipe-linha{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 12px;margin-bottom:6px;border:1px solid var(--border);border-radius:8px;background:#fbfcfe;flex-wrap:wrap}
+  .equipe-nome{font-size:13.5px;font-weight:800;color:var(--navy);overflow-wrap:anywhere}
+  .tag{font-size:9.5px;font-weight:800;text-transform:uppercase;letter-spacing:.4px;color:var(--muted);margin-left:8px}
+  .tag.resp{color:var(--blue)}
+  .tag.removido{color:var(--amber)}
+  .add-instrutor{display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end;margin-top:12px}
+  .add-instrutor .field{flex:1 1 220px;margin:0}
+
+  /* Planejamento: mesma grade 40/60 do planejamento de visitas das assessorias */
+  .blocos{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:0 20px;align-items:start}
+  .bloco{min-width:0}
+  .bloco+.bloco{padding-left:20px;border-left:1px dashed var(--border)}
+  .bloco-titulo{display:flex;align-items:center;gap:8px;margin:0 0 10px;font-size:11px;font-weight:800;letter-spacing:.5px;text-transform:uppercase;color:var(--navy)}
+  .bloco-titulo::before{content:'';width:3px;height:13px;border-radius:2px;background:var(--blue)}
+  .part-linha{display:grid;grid-template-columns:minmax(0,1fr) 72px 72px;gap:8px;align-items:center;padding:8px 10px;margin-bottom:6px;border:1px solid var(--border);border-radius:8px;background:#fbfcfe}
+  .part-linha.marcado{background:#eef4fb;border-color:#bfd3e5}
+  .part-nome{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:800;color:var(--navy);margin:0;cursor:pointer;min-width:0}
+  .part-nome input{flex:none;width:16px;height:16px;margin:0;accent-color:var(--blue)}
+  .part-nome span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .part-campo label{display:block;font-size:9px;font-weight:800;letter-spacing:.3px;text-transform:uppercase;color:var(--muted);margin-bottom:2px}
+  .part-campo input{width:100%;border:1px solid var(--border);border-radius:6px;padding:6px 6px;font-family:inherit;font-size:12.5px;text-align:right;font-weight:700;color:var(--navy)}
+  .part-campo input:disabled{background:#f1f4f8;color:var(--muted)}
+  .part-cab{display:grid;grid-template-columns:minmax(0,1fr) 72px 72px;gap:8px;padding:0 10px;margin-bottom:4px;font-size:9px;font-weight:800;letter-spacing:.3px;text-transform:uppercase;color:var(--muted)}
+  .part-cab span:nth-child(n+2){text-align:right}
+  .dica{font-size:12px;color:var(--muted);line-height:1.4;margin-top:6px}
+  .plan-legend{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin-bottom:10px}
+  .plan-legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:middle}
+  .plan-nav{display:flex;justify-content:space-between;margin-bottom:10px;gap:8px}
+  .stage-action{border:1px solid var(--border);background:#fff;color:var(--navy);border-radius:8px;padding:7px 12px;font-size:12px;font-weight:700;cursor:pointer;font-family:inherit}
+  .meses{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px}
+  .cal-month{border:1px solid var(--border);border-radius:10px;padding:10px;background:#fbfcfe;min-width:0}
+  .cal-month-title{font-weight:800;color:var(--navy);text-align:center;margin-bottom:8px;font-size:13px}
+  .cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:3px}
+  .cal-grid-head{margin-bottom:4px}
+  .cal-cell{aspect-ratio:1;display:flex;align-items:center;justify-content:center;font-size:11px;border-radius:6px;color:var(--text);border:0;background:transparent;padding:0;font-family:inherit}
+  .cal-head{font-weight:800;font-size:9.5px;color:var(--muted);text-transform:uppercase;aspect-ratio:auto}
+  .cal-today{outline:2px solid var(--blue);outline-offset:-2px;font-weight:800}
+  .cal-planejada{background:#dbeafe;color:#1e40af;font-weight:700}
+  .cal-realizada{background:var(--greenbg);color:var(--green);font-weight:700}
+  .cal-parcial{background:var(--amberbg);color:var(--amber);font-weight:700}
+  .cal-atrasada{background:#fde2e1;color:var(--danger);font-weight:700}
+  .cal-sel{background:repeating-linear-gradient(45deg,#fff 0 4px,#e3ebf7 4px 8px);color:var(--navy);font-weight:800;box-shadow:inset 0 0 0 2px var(--navy)}
+  .cal-sel.cal-tem-plan{box-shadow:inset 0 0 0 2px var(--danger)}
+  .cal-cell.clicavel{cursor:pointer}
+  .cal-cell.clicavel:hover{filter:brightness(.95)}
+  .cal-cell:focus-visible{outline:2px solid var(--blue);outline-offset:1px}
+  .chips{display:flex;flex-wrap:wrap;gap:6px;max-height:116px;overflow-y:auto;padding:2px;margin-top:12px}
+  .chip{padding:4px 11px;border-radius:var(--radius-pill);font-size:12px;font-weight:700;font-variant-numeric:tabular-nums;color:var(--navy);border:1.5px solid var(--navy);background:repeating-linear-gradient(45deg,#fff 0 4px,#e3ebf7 4px 8px)}
+  .acoes-plan{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+  .msg{font-size:12px;margin-top:10px;color:var(--muted);min-height:16px}
+  .msg.erro{color:var(--danger);font-weight:700}
+  .msg.ok{color:var(--green);font-weight:700}
+
+  /* Aulas / histórico */
+  .dia{border:1px solid var(--border);border-radius:8px;background:#fbfcfe;padding:10px 12px;margin-bottom:8px}
+  .dia-topo{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px}
+  .dia-data{font-size:13px;font-weight:800;color:var(--navy)}
+  .aula-linha{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center;padding:5px 0;border-top:1px dashed #e5eaf0;font-size:12.5px}
+  .aula-linha:first-of-type{border-top:0}
+  .aula-info{min-width:0;overflow-wrap:anywhere}
+  .aula-estado{font-size:10.5px;font-weight:800;padding:2px 8px;border-radius:var(--radius-pill);margin-left:6px}
+  .aula-estado.real{background:var(--greenbg);color:var(--green)}
+  .aula-estado.plan{background:#dbeafe;color:#1e40af}
+  .aula-estado.atras{background:#fde2e1;color:var(--danger)}
+  .hist{list-style:none;margin:0;padding:0}
+  .hist li{padding:7px 0 7px 14px;border-left:2px solid var(--border);font-size:12.5px;margin-left:4px;position:relative}
+  .hist li::before{content:'';position:absolute;left:-5px;top:12px;width:8px;height:8px;border-radius:50%;background:var(--blue)}
+  .hist time{display:block;font-size:10.5px;color:var(--muted);font-weight:700}
+  .vazio{font-size:12.5px;line-height:1.5;color:var(--muted)}
+
+  @media(max-width:820px){
+    .blocos{grid-template-columns:minmax(0,1fr);gap:18px}
+    .bloco+.bloco{padding-left:0;border-left:0;padding-top:16px;border-top:1px dashed var(--border)}
+  }
+  @media(max-width:480px){
+    .acoes .btn,.acoes-plan .btn{flex:1 1 100%;justify-content:center}
+    .part-linha,.part-cab{grid-template-columns:minmax(0,1fr) 62px 62px}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="top">
+      <div class="logo-group">
+        <div class="logo-box logo-senai"><img src="assets/logo-senai.png" alt="SENAI"></div>
+      </div>
+      <div class="title-block">
+        <h1 id="page-title">Treinamento</h1>
+        <div class="sub" id="page-sub"></div>
+        <span class="role-badge hidden" id="badge-leitura">Modo de visualização</span>
+      </div>
+    </div>
+    <div class="header-actions">
+      <a class="btn btn-ghost" href="painel.html">‹ Meus treinamentos</a>
+      <button class="btn btn-ghost" id="btn-logout">Sair</button>
+    </div>
+  </header>
+
+  <div id="estado" class="card"><div class="vazio">Carregando treinamento…</div></div>
+
+  <div id="conteudo" class="hidden">
+    <div class="card" id="card-ident">
+      <div class="card-title">
+        <span>Identificação</span>
+        <span id="ident-status"></span>
+      </div>
+      <dl class="ident" id="ident-dados"></dl>
+      <div class="acoes" id="ident-acoes" style="margin-top:14px"></div>
+    </div>
+
+    <div class="card" id="card-resumo">
+      <div class="card-title"><span>Resumo de horas</span></div>
+      <div class="tiles" id="resumo-tiles"></div>
+      <div id="resumo-aviso"></div>
+      <div class="tabela-wrap" id="resumo-instrutores"></div>
+      <div class="dica">Carga operacional: soma das horas de todos os instrutores (2 instrutores × 8h na mesma data = 16h). Não é a carga pedagógica de hora-aula.</div>
+    </div>
+
+    <div class="card" id="card-equipe">
+      <div class="card-title"><span>Equipe de instrutores</span></div>
+      <div id="equipe-lista"></div>
+      <div id="equipe-add" class="add-instrutor hidden">
+        <div class="field">
+          <label for="sel-instrutor">Adicionar instrutor</label>
+          <select id="sel-instrutor"></select>
+        </div>
+        <button type="button" class="btn btn-primary" id="btn-add-instrutor">Adicionar instrutor</button>
+      </div>
+      <div class="msg" id="equipe-msg" role="status"></div>
+    </div>
+
+    <div class="card" id="card-plan">
+      <div class="card-title"><span>Planejamento de aulas</span></div>
+      <div id="plan-bloqueio" class="aviso hidden"></div>
+      <div class="blocos">
+        <section class="bloco" id="bloco-part">
+          <h4 class="bloco-titulo">Instrutores da aula</h4>
+          <div id="part-lista"></div>
+          <div class="dica">Cada instrutor tem as próprias horas e o próprio deslocamento (opcional, até 2h) — nada é dividido nem replicado automaticamente.</div>
+        </section>
+        <section class="bloco" id="bloco-cal">
+          <h4 class="bloco-titulo">Datas</h4>
+          <div class="plan-legend">
+            <span><i style="background:repeating-linear-gradient(45deg,#fff 0 3px,#e3ebf7 3px 6px);box-shadow:inset 0 0 0 1.5px var(--navy)"></i>Selecionada</span>
+            <span><i style="background:#dbeafe"></i>Planejada</span>
+            <span><i style="background:var(--greenbg)"></i>Realizada</span>
+            <span><i style="background:var(--amberbg)"></i>Parcial</span>
+            <span><i style="background:#fde2e1"></i>Planejada e não registrada</span>
+          </div>
+          <div class="plan-nav">
+            <button type="button" class="stage-action" id="plan-prev">‹ Mês anterior</button>
+            <button type="button" class="stage-action" id="plan-next">Mês seguinte ›</button>
+          </div>
+          <div id="plan-meses" class="meses"></div>
+          <div class="chips" id="sel-chips"></div>
+          <div class="acoes-plan" id="plan-acoes">
+            <button type="button" class="btn btn-primary" id="btn-plan-adicionar" disabled>Adicionar aulas planejadas</button>
+            <button type="button" class="btn btn-line" id="btn-plan-remover" style="color:var(--danger)" disabled>Remover planejamento</button>
+            <button type="button" class="btn btn-line" id="btn-plan-limpar" disabled>Limpar seleção</button>
+          </div>
+          <div class="msg" id="plan-msg" role="status"></div>
+        </section>
+      </div>
+    </div>
+
+    <div class="card" id="card-aulas">
+      <div class="card-title"><span>Aulas</span></div>
+      <div id="aulas-lista"></div>
+    </div>
+
+    <div class="card" id="card-hist">
+      <div class="card-title"><span>Histórico</span></div>
+      <ul class="hist" id="hist-lista"></ul>
+    </div>
+  </div>
+</div>
+
+<script src="js/vendor/supabase.js"></script>
+<script src="js/supabase-config.js"></script>
+<script type="module">
+  import { sb } from './js/supabase-client.js';
+  import { requireSession, logout } from './js/session.js';
+  import { WEEKDAY_LABELS, MONTH_NAMES, todayISO, fmtDateBR, buildMonthGrid } from './js/calendar-utils.js';
+  import { showActionPanel } from './js/action-panel.js';
+  import { abrirFormTreinamento } from './js/treinamento-form.js';
+  import {
+    statusLabel, statusEncerrado, resumoHoras, resumoPorInstrutor, montarLinhasAula, validarParticipantes,
+    podeRemoverInstrutor, pendenciasConclusao, agruparPorData, estadoDoDia, parseHoras, validarDeslocamento, arred
+  } from './js/treinamentos.js';
+
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  $('btn-logout').addEventListener('click', logout);
+
+  let session = null, meuNome = '';
+  let t = null;              // treinamento
+  let vinculos = [];         // treinamento_instrutores
+  let aulas = [];            // treinamento_aulas (todas)
+  let podeEditar = false;    // só o responsável (owner)
+  const selecionadas = new Set();
+  const part = new Map();    // id -> { marcado, horas, desloc } (estado dos campos de instrutores)
+  let viewYear, viewMonth;
+
+  const encerrado = () => statusEncerrado(t.status);
+  const podePlanejar = () => podeEditar && !encerrado();
+
+  // Equipe = responsável (owner) + instrutores adicionais.
+  function equipe() {
+    return [
+      { id: t.owner_id, nome: t.responsavel_nome || (t.owner_id === session.user.id ? meuNome : 'Responsável'), responsavel: true },
+      ...vinculos.map(v => ({ id: v.instrutor_id, nome: v.instrutor_nome || 'Instrutor', responsavel: false, vinculoId: v.id }))
+    ];
+  }
+  const nomeCurto = (n) => String(n || '').trim().split(/\s+/)[0] || '—';
+
+  // ---------------- carregamento ----------------
+  async function carregar() {
+    const id = new URLSearchParams(location.search).get('id');
+    if (!id) return falhar('Treinamento não informado.');
+    const r = await sb.from('treinamentos').select('*').eq('id', id).maybeSingle();
+    if (r.error) return falhar('Não foi possível carregar o treinamento: ' + r.error.message);
+    if (!r.data) return falhar('Treinamento não encontrado, ou você não tem acesso a ele.');
+    t = r.data;
+    await recarregarFilhos();
+    podeEditar = t.owner_id === session.user.id;
+    $('badge-leitura').classList.toggle('hidden', podeEditar);
+    const base = t.data_inicio ? new Date(t.data_inicio + 'T00:00:00') : new Date();
+    viewYear = base.getFullYear(); viewMonth = base.getMonth();
+    $('estado').classList.add('hidden');
+    $('conteudo').classList.remove('hidden');
+    renderTudo();
+  }
+  function falhar(msg) { $('estado').innerHTML = `<div class="error-box" style="margin:0">${esc(msg)}</div>`; }
+
+  async function recarregarFilhos() {
+    const [v, a] = await Promise.all([
+      sb.from('treinamento_instrutores').select('*').eq('treinamento_id', t.id).order('created_at'),
+      sb.from('treinamento_aulas').select('*').eq('treinamento_id', t.id).order('data_iso')
+    ]);
+    if (v.error || a.error) { falhar('Não foi possível carregar a equipe/aulas: ' + (v.error || a.error).message); throw new Error('carga'); }
+    vinculos = v.data || []; aulas = a.data || [];
+  }
+
+  // ---------------- render ----------------
+  function renderTudo() {
+    $('page-title').textContent = t.nome;
+    $('page-sub').textContent = `${t.empresa_nome} · ${session.user.email}`;
+    document.title = `${t.nome} — Treinamento`;
+    renderIdent(); renderResumo(); renderEquipe(); renderPlanejamento(); renderAulas(); renderHistorico();
+  }
+
+  function renderIdent() {
+    $('ident-status').innerHTML = `<span class="status ${esc(t.status)}">${esc(statusLabel(t.status))}</span>`;
+    const periodo = (t.data_inicio || t.data_fim) ? `${fmtDateBR(t.data_inicio)} a ${t.data_fim ? fmtDateBR(t.data_fim) : '—'}` : '—';
+    $('ident-dados').innerHTML = `
+      <div><dt>Empresa</dt><dd>${esc(t.empresa_nome)}</dd></div>
+      <div><dt>Treinamento</dt><dd>${esc(t.nome)}</dd></div>
+      <div><dt>Proposta</dt><dd>${esc(t.proposta || '—')}</dd></div>
+      <div><dt>Carga horária</dt><dd>${esc(t.carga_horaria)}h</dd></div>
+      <div><dt>Datas</dt><dd>${esc(periodo)}</dd></div>
+      <div><dt>Instrutor responsável</dt><dd>${esc(t.responsavel_nome || '—')}</dd></div>
+      ${t.concluido_em ? `<div><dt>Concluído em</dt><dd>${esc(fmtDateBR(t.concluido_em.slice(0, 10)))}</dd></div>` : ''}
+      ${t.observacoes ? `<div class="largo"><dt>Observações</dt><dd>${esc(t.observacoes)}</dd></div>` : ''}`;
+    const acoes = $('ident-acoes');
+    acoes.innerHTML = '';
+    if (podeEditar) {
+      acoes.innerHTML = `<button type="button" class="btn btn-line" id="btn-editar">Editar dados</button>`
+        + (!encerrado() ? `<button type="button" class="btn btn-primary" id="btn-concluir">Concluir treinamento</button>` : '');
+      $('btn-editar').addEventListener('click', editar);
+      const c = $('btn-concluir'); if (c) c.addEventListener('click', concluir);
+    }
+  }
+
+  function renderResumo() {
+    const r = resumoHoras(t.carga_horaria, aulas);
+    $('resumo-tiles').innerHTML = `
+      <div class="tile"><div class="tile-rotulo">Carga total</div><div class="tile-valor">${r.carga}h</div></div>
+      <div class="tile"><div class="tile-rotulo">Planejado</div><div class="tile-valor">${r.planejado}h</div></div>
+      <div class="tile realizado"><div class="tile-rotulo">Realizado</div><div class="tile-valor">${r.realizado}h</div></div>
+      <div class="tile"><div class="tile-rotulo">A planejar</div><div class="tile-valor">${r.aPlanejar}h</div></div>`;
+    $('resumo-aviso').innerHTML = r.excedeu ? `<div class="aviso-excesso">Planejado + realizado (${arred(r.planejado + r.realizado)}h) ultrapassa a carga total (${r.carga}h).</div>` : '';
+    const linhas = resumoPorInstrutor(aulas);
+    const idsEquipe = new Set(equipe().map(e => e.id));
+    $('resumo-instrutores').innerHTML = linhas.length ? `<table class="tabela">
+      <thead><tr><th>Instrutor</th><th>Planejado</th><th>Realizado</th><th>Desl. plan.</th><th>Desl. real.</th></tr></thead>
+      <tbody>${linhas.map(l => `<tr><td>${esc(l.nome)}${l.instrutorId && !idsEquipe.has(l.instrutorId) ? '<span class="tag removido">fora da equipe</span>' : ''}</td><td>${l.planejado}h</td><td>${l.realizado}h</td><td>${l.deslocPlanejado}h</td><td>${l.deslocRealizado}h</td></tr>`).join('')}</tbody></table>` : '';
+  }
+
+  function renderEquipe() {
+    const pendentes = (id) => !podeRemoverInstrutor(aulas, id);
+    $('equipe-lista').innerHTML = equipe().map(e => `
+      <div class="equipe-linha">
+        <div><span class="equipe-nome">${esc(e.nome)}</span><span class="tag ${e.responsavel ? 'resp' : ''}">${e.responsavel ? 'Instrutor responsável' : 'Instrutor'}</span></div>
+        ${(!e.responsavel && podeEditar) ? `<button type="button" class="link-btn link-btn-danger" data-remover="${esc(e.vinculoId)}" data-instrutor="${esc(e.id)}" ${pendentes(e.id) ? 'disabled title="Remova antes as aulas planejadas pendentes deste instrutor."' : ''}>Remover da equipe</button>` : ''}
+      </div>`).join('');
+    $('equipe-lista').querySelectorAll('[data-remover]').forEach(b => b.addEventListener('click', () => removerInstrutor(b.dataset.remover, b.dataset.instrutor)));
+    $('equipe-add').classList.toggle('hidden', !podePlanejar());
+    if (podePlanejar()) carregarOpcoesInstrutor();
+  }
+
+  async function carregarOpcoesInstrutor() {
+    const sel = $('sel-instrutor');
+    const atual = sel.value;
+    const { data, error } = await sb.rpc('list_consultores');
+    if (error) { sel.innerHTML = '<option value="">Não foi possível carregar os instrutores</option>'; return; }
+    const jaNaEquipe = new Set(equipe().map(e => e.id));
+    const opcoes = (data || []).filter(c => !jaNaEquipe.has(c.id));
+    sel.innerHTML = opcoes.length
+      ? '<option value="">Selecione…</option>' + opcoes.map(c => `<option value="${esc(c.id)}">${esc(c.nome || c.email)}</option>`).join('')
+      : '<option value="">Nenhum outro instrutor disponível</option>';
+    if (atual && opcoes.some(c => c.id === atual)) sel.value = atual;
+  }
+
+  // ---- planejamento ----
+  function sincronizarPart() {
+    const ids = new Set(equipe().map(e => e.id));
+    for (const e of equipe()) if (!part.has(e.id)) part.set(e.id, { marcado: e.responsavel, horas: '8', desloc: '' });
+    for (const id of [...part.keys()]) if (!ids.has(id)) part.delete(id);
+  }
+
+  function renderPart() {
+    sincronizarPart();
+    const bloqueado = !podePlanejar();
+    $('part-lista').innerHTML = `<div class="part-cab"><span>Instrutor</span><span>Horas</span><span>Desloc.</span></div>`
+      + equipe().map(e => {
+        const p = part.get(e.id);
+        return `<div class="part-linha ${p.marcado ? 'marcado' : ''}">
+          <label class="part-nome"><input type="checkbox" data-pid="${esc(e.id)}" data-k="marcado" ${p.marcado ? 'checked' : ''} ${bloqueado ? 'disabled' : ''}><span title="${esc(e.nome)}">${esc(e.nome)}</span></label>
+          <div class="part-campo"><input type="number" min="0.5" step="0.5" data-pid="${esc(e.id)}" data-k="horas" value="${esc(p.horas)}" ${(!p.marcado || bloqueado) ? 'disabled' : ''} aria-label="Horas de ${esc(e.nome)}"></div>
+          <div class="part-campo"><input type="number" min="0" max="2" step="0.5" placeholder="0" data-pid="${esc(e.id)}" data-k="desloc" value="${esc(p.desloc)}" ${(!p.marcado || bloqueado) ? 'disabled' : ''} aria-label="Deslocamento de ${esc(e.nome)}"></div>
+        </div>`;
+      }).join('');
+    $('part-lista').querySelectorAll('input[data-pid]').forEach(inp => {
+      inp.addEventListener('input', () => {
+        const p = part.get(inp.dataset.pid);
+        if (inp.dataset.k === 'marcado') { p.marcado = inp.checked; renderPart(); atualizarAcoes(); }
+        else p[inp.dataset.k] = inp.value;
+      });
+    });
+  }
+
+  function classificar() {
+    const porData = agruparPorData(aulas);
+    let comPlanejada = 0;
+    for (const d of selecionadas) if ((porData[d] || []).some(a => !a.realizada)) comPlanejada++;
+    return { porData, comPlanejada };
+  }
+
+  function renderPlanejamento() {
+    const bloq = $('plan-bloqueio');
+    if (!podeEditar) { bloq.textContent = 'Modo de visualização: apenas o instrutor responsável altera o planejamento.'; bloq.classList.remove('hidden'); }
+    else if (encerrado()) { bloq.textContent = `Treinamento ${statusLabel(t.status).toLowerCase()}: o planejamento está somente para consulta. Para alterá-lo, edite os dados e volte o status para "Em andamento".`; bloq.classList.remove('hidden'); }
+    else bloq.classList.add('hidden');
+    $('plan-acoes').classList.toggle('hidden', !podePlanejar());
+    renderPart();
+    renderMeses();
+    atualizarAcoes();
+  }
+
+  function renderMeses() {
+    const porData = agruparPorData(aulas);
+    const hoje = todayISO();
+    let html = '';
+    for (let i = 0; i < 2; i++) {
+      const m = new Date(viewYear, viewMonth + i, 1);
+      const y = m.getFullYear(), mo = m.getMonth();
+      const cells = buildMonthGrid(y, mo).map(d => {
+        if (d === null) return '<div class="cal-cell"></div>';
+        const iso = `${y}-${String(mo + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+        const doDia = porData[iso];
+        let cls = 'cal-cell' + (iso === hoje ? ' cal-today' : '');
+        let titulo = '';
+        if (doDia) {
+          cls += ' cal-' + estadoDoDia(doDia, hoje);
+          titulo = doDia.map(a => `${a.instrutor_nome || '—'}: ${a.realizada ? `realizada ${a.horas_realizadas}h` : `planejada ${a.horas_planejadas}h`}`).join('\n');
+        }
+        const sel = selecionadas.has(iso);
+        if (sel) cls += ' cal-sel' + ((doDia || []).some(a => !a.realizada) ? ' cal-tem-plan' : '');
+        if (podePlanejar()) cls += ' clicavel';
+        return `<button type="button" class="${cls}" data-iso="${iso}" title="${esc(titulo)}" ${podePlanejar() ? '' : 'disabled'} aria-pressed="${sel}">${d}</button>`;
+      }).join('');
+      html += `<div class="cal-month"><div class="cal-month-title">${MONTH_NAMES[mo]} ${y}</div>
+        <div class="cal-grid cal-grid-head">${WEEKDAY_LABELS.map(w => `<div class="cal-cell cal-head">${w}</div>`).join('')}</div>
+        <div class="cal-grid">${cells}</div></div>`;
+    }
+    $('plan-meses').innerHTML = html;
+    $('plan-meses').querySelectorAll('[data-iso]').forEach(b => b.addEventListener('click', () => {
+      const iso = b.dataset.iso;
+      if (selecionadas.has(iso)) selecionadas.delete(iso); else selecionadas.add(iso);
+      renderMeses(); atualizarAcoes();
+    }));
+  }
+
+  function atualizarAcoes() {
+    const { comPlanejada } = classificar();
+    const n = selecionadas.size;
+    const marcados = [...part.values()].some(p => p.marcado);
+    $('btn-plan-adicionar').disabled = !(podePlanejar() && n > 0 && marcados);
+    $('btn-plan-remover').disabled = !(podePlanejar() && comPlanejada > 0);
+    $('btn-plan-limpar').disabled = !(n > 0);
+    $('sel-chips').innerHTML = [...selecionadas].sort().map(d => `<span class="chip">${fmtDateBR(d).slice(0, 5)}</span>`).join('');
+  }
+
+  function msgPlan(texto, tipo) { const el = $('plan-msg'); el.textContent = texto || ''; el.className = 'msg' + (tipo ? ' ' + tipo : ''); }
+
+  async function adicionarAulas() {
+    if (!podePlanejar()) return;
+    const participantes = equipe().filter(e => part.get(e.id).marcado).map(e => {
+      const p = part.get(e.id);
+      const d = validarDeslocamento(p.desloc);
+      return { id: e.id, nome: e.nome, horas: parseHoras(p.horas), deslocamento: d.ok ? d.valor : p.desloc };
+    });
+    const v = validarParticipantes(participantes);
+    if (!v.ok) { msgPlan(v.erro, 'erro'); return; }
+    const { novas, duplicadas } = montarLinhasAula({ treinamentoId: t.id, datas: selecionadas, participantes, existentes: aulas });
+    if (!novas.length) { msgPlan('Todas as alocações escolhidas já existem (mesmo instrutor e data). Nada foi alterado.', 'erro'); return; }
+    $('btn-plan-adicionar').disabled = true;
+    const { data, error } = await sb.from('treinamento_aulas').insert(novas).select();
+    if (error) { msgPlan('Não foi possível planejar: ' + error.message, 'erro'); atualizarAcoes(); return; }
+    aulas = [...aulas, ...data].sort((a, b) => a.data_iso.localeCompare(b.data_iso));
+    selecionadas.clear();
+    renderTudo();
+    msgPlan(`${novas.length} alocação(ões) planejada(s)` + (duplicadas.length ? ` · ${duplicadas.length} já existia(m) e foi(ram) mantida(s) sem alteração.` : '.'), 'ok');
+  }
+
+  async function removerPlanejamento() {
+    if (!podePlanejar()) return;
+    const datas = [...selecionadas].sort();
+    const porData = agruparPorData(aulas);
+    const alvo = datas.flatMap(d => (porData[d] || []).filter(a => !a.realizada));
+    if (!alvo.length) return;
+    const realizadas = datas.flatMap(d => (porData[d] || []).filter(a => a.realizada)).length;
+    const r = await showActionPanel({
+      title: 'Remover planejamento?',
+      subtitle: `${alvo.length} alocação(ões) planejada(s) em ${datas.length} data(s) serão removidas.` + (realizadas ? `\n${realizadas} aula(s) já realizada(s) nessas datas serão preservadas.` : ''),
+      actions: [{ label: 'Remover', style: 'danger', value: 'sim' }, { label: 'Cancelar', style: 'ghost', value: 'nao' }]
+    });
+    if (!r || r.action !== 'sim') return;
+    // Só linhas NÃO realizadas — o banco também recusa apagar aula realizada.
+    const { error } = await sb.from('treinamento_aulas').delete().eq('treinamento_id', t.id).in('data_iso', datas).eq('realizada', false);
+    if (error) { msgPlan('Não foi possível remover: ' + error.message, 'erro'); return; }
+    const ids = new Set(alvo.map(a => a.id));
+    aulas = aulas.filter(a => !ids.has(a.id));
+    selecionadas.clear();
+    renderTudo();
+    msgPlan('Planejamento removido. Aulas realizadas foram preservadas.', 'ok');
+  }
+
+  // ---- aulas e realização ----
+  function renderAulas() {
+    const porData = agruparPorData(aulas);
+    const datas = Object.keys(porData).sort();
+    const hoje = todayISO();
+    if (!datas.length) { $('aulas-lista').innerHTML = '<div class="vazio">Nenhuma aula planejada ainda. Selecione datas no calendário acima.</div>'; return; }
+    $('aulas-lista').innerHTML = datas.map(d => {
+      const doDia = porData[d];
+      const pend = doDia.filter(a => !a.realizada);
+      return `<div class="dia">
+        <div class="dia-topo">
+          <span class="dia-data">${fmtDateBR(d)}</span>
+          ${(podeEditar && !encerrado() && pend.length) ? `<button type="button" class="btn btn-primary btn-sm" data-realizar="${d}">Registrar realização</button>` : ''}
+        </div>
+        ${doDia.map(a => `<div class="aula-linha">
+          <div class="aula-info"><strong>${esc(a.instrutor_nome || '—')}</strong>
+            ${a.realizada
+              ? `<span class="aula-estado real">Realizada</span> ${a.horas_realizadas}h (plan. ${a.horas_planejadas}h) · desl. ${a.deslocamento_realizado || 0}h`
+              : `<span class="aula-estado ${d < hoje ? 'atras' : 'plan'}">${d < hoje ? 'Não registrada' : 'Planejada'}</span> ${a.horas_planejadas}h · desl. ${a.deslocamento_planejado || 0}h`}
+          </div>
+          ${(podeEditar && !encerrado() && a.realizada) ? `<button type="button" class="link-btn" data-corrigir="${esc(a.id)}">Corrigir horas</button>` : ''}
+        </div>`).join('')}
+      </div>`;
+    }).join('');
+    $('aulas-lista').querySelectorAll('[data-realizar]').forEach(b => b.addEventListener('click', () => registrarRealizacao(b.dataset.realizar)));
+    $('aulas-lista').querySelectorAll('[data-corrigir]').forEach(b => b.addEventListener('click', () => corrigirRealizacao(b.dataset.corrigir)));
+  }
+
+  async function registrarRealizacao(iso) {
+    const pend = aulas.filter(a => a.data_iso === iso && !a.realizada);
+    const fields = pend.flatMap((a, i) => [
+      { id: `h${i}`, label: `${esc(a.instrutor_nome)} — horas realizadas`, type: 'number', value: a.horas_planejadas },
+      { id: `d${i}`, label: `${esc(a.instrutor_nome)} — deslocamento realizado (até 2h)`, type: 'number', value: a.deslocamento_planejado || 0 }
+    ]);
+    const r = await showActionPanel({
+      title: 'Registrar realização',
+      subtitle: `${fmtDateBR(iso)}\nCada instrutor é registrado separadamente. Deixe as horas em branco para NÃO registrar a aula desse instrutor agora.`,
+      fields,
+      actions: [{ label: 'Registrar', style: 'primary', value: 'ok' }, { label: 'Cancelar', style: 'ghost', value: 'cancel' }]
+    });
+    if (!r || r.action !== 'ok') return;
+    const updates = [];
+    for (let i = 0; i < pend.length; i++) {
+      const bruto = String(r.values[`h${i}`] ?? '').trim();
+      if (bruto === '') continue;
+      const h = parseHoras(bruto);
+      const d = validarDeslocamento(r.values[`d${i}`]);
+      if (!Number.isFinite(h) || h <= 0) { alert(`Horas inválidas para ${pend[i].instrutor_nome}.`); return; }
+      if (!d.ok) { alert(`${pend[i].instrutor_nome}: ${d.erro}`); return; }
+      updates.push({ aula: pend[i], horas: h, desloc: d.valor });
+    }
+    if (!updates.length) return;
+    await aplicarRealizacoes(updates);
+  }
+
+  async function corrigirRealizacao(aulaId) {
+    const a = aulas.find(x => x.id === aulaId);
+    if (!a) return;
+    const r = await showActionPanel({
+      title: 'Corrigir horas realizadas',
+      subtitle: `${fmtDateBR(a.data_iso)} · ${esc(a.instrutor_nome)}`,
+      fields: [
+        { id: 'h', label: 'Horas realizadas', type: 'number', value: a.horas_realizadas },
+        { id: 'd', label: 'Deslocamento realizado (até 2h)', type: 'number', value: a.deslocamento_realizado || 0 }
+      ],
+      actions: [{ label: 'Salvar', style: 'primary', value: 'ok' }, { label: 'Cancelar', style: 'ghost', value: 'cancel' }]
+    });
+    if (!r || r.action !== 'ok') return;
+    const h = parseHoras(r.values.h), d = validarDeslocamento(r.values.d);
+    if (!Number.isFinite(h) || h <= 0) { alert('Informe horas maiores que zero.'); return; }
+    if (!d.ok) { alert(d.erro); return; }
+    await aplicarRealizacoes([{ aula: a, horas: h, desloc: d.valor }]);
+  }
+
+  async function aplicarRealizacoes(updates) {
+    const falhas = [];
+    for (const u of updates) {
+      const { data, error } = await sb.from('treinamento_aulas')
+        .update({ realizada: true, horas_realizadas: u.horas, deslocamento_realizado: u.desloc })
+        .eq('id', u.aula.id).select().single();
+      if (error) { falhas.push(`${u.aula.instrutor_nome}: ${error.message}`); continue; }
+      aulas = aulas.map(a => a.id === data.id ? data : a);
+    }
+    renderTudo();
+    if (falhas.length) alert('Algumas realizações não foram salvas:\n' + falhas.join('\n'));
+  }
+
+  // ---- histórico (derivado dos próprios registros; sem tabela de auditoria) ----
+  function renderHistorico() {
+    const ev = [{ quando: t.created_at, texto: `Treinamento cadastrado por ${esc(t.responsavel_nome || 'responsável')}.` }];
+    vinculos.forEach(v => ev.push({ quando: v.created_at, texto: `Instrutor ${esc(v.instrutor_nome)} adicionado à equipe.` }));
+    aulas.filter(a => a.realizada).forEach(a => ev.push({
+      quando: a.realizada_em || a.updated_at,
+      texto: `${esc(a.instrutor_nome)}: aula de ${fmtDateBR(a.data_iso)} realizada — ${a.horas_realizadas}h` + ((a.deslocamento_realizado || 0) > 0 ? `, desl. ${a.deslocamento_realizado}h` : '') + '.'
+    }));
+    if (t.concluido_em) ev.push({ quando: t.concluido_em, texto: 'Treinamento concluído.' });
+    ev.sort((a, b) => String(b.quando).localeCompare(String(a.quando)));
+    const fmt = (iso) => { const d = new Date(iso); return isNaN(d) ? '' : `${fmtDateBR(iso.slice(0, 10))} ${d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`; };
+    $('hist-lista').innerHTML = ev.map(e => `<li><time>${esc(fmt(e.quando))}</time>${e.texto}</li>`).join('');
+  }
+
+  // ---- equipe ----
+  async function adicionarInstrutor() {
+    if (!podePlanejar()) return;
+    const id = $('sel-instrutor').value;
+    const msg = $('equipe-msg');
+    msg.className = 'msg'; msg.textContent = '';
+    if (!id) { msg.className = 'msg erro'; msg.textContent = 'Selecione um instrutor.'; return; }
+    if (equipe().some(e => e.id === id)) { msg.className = 'msg erro'; msg.textContent = 'Este instrutor já faz parte da equipe.'; return; }
+    $('btn-add-instrutor').disabled = true;
+    const { data, error } = await sb.from('treinamento_instrutores').insert({ treinamento_id: t.id, instrutor_id: id }).select().single();
+    $('btn-add-instrutor').disabled = false;
+    if (error) {
+      msg.className = 'msg erro';
+      msg.textContent = /duplicate|unique/i.test(error.message) ? 'Este instrutor já faz parte da equipe.' : 'Não foi possível adicionar: ' + error.message;
+      return;
+    }
+    vinculos.push(data);
+    renderTudo();
+    msg.className = 'msg ok'; msg.textContent = 'Instrutor adicionado.';
+  }
+
+  async function removerInstrutor(vinculoId, instrutorId) {
+    if (!podePlanejar()) return;
+    if (!podeRemoverInstrutor(aulas, instrutorId)) { alert('Este instrutor ainda tem aulas planejadas pendentes. Remova-as do planejamento antes.'); return; }
+    const v = vinculos.find(x => x.id === vinculoId);
+    const r = await showActionPanel({
+      title: 'Remover instrutor da equipe?',
+      subtitle: `${esc(v ? v.instrutor_nome : '')}\nAs aulas realizadas, horas e deslocamentos dele continuam registrados no histórico.`,
+      actions: [{ label: 'Remover da equipe', style: 'danger', value: 'sim' }, { label: 'Cancelar', style: 'ghost', value: 'nao' }]
+    });
+    if (!r || r.action !== 'sim') return;
+    const { error } = await sb.from('treinamento_instrutores').delete().eq('id', vinculoId);
+    const msg = $('equipe-msg');
+    if (error) { msg.className = 'msg erro'; msg.textContent = 'Não foi possível remover: ' + error.message; return; }
+    vinculos = vinculos.filter(x => x.id !== vinculoId);
+    renderTudo();
+    msg.className = 'msg ok'; msg.textContent = 'Instrutor removido da equipe. Histórico preservado.';
+  }
+
+  // ---- edição e conclusão ----
+  async function editar() {
+    if (!podeEditar) return;
+    const salvo = await abrirFormTreinamento({ sb, userId: session.user.id, responsavelNome: meuNome, treinamento: t });
+    if (salvo) { t = salvo; renderTudo(); }
+  }
+
+  async function concluir() {
+    if (!podeEditar || encerrado()) return;
+    const p = pendenciasConclusao(t.carga_horaria, aulas);
+    const aviso = p.temPendencia
+      ? `Atenção:\n• ${p.aulasPlanejadasPendentes} aula(s) planejada(s) ainda não realizada(s) (${p.horasPlanejadasPendentes}h)\n• ${p.horasAPlanejar}h da carga total ainda a planejar\nNada é apagado nem alterado automaticamente: o que está planejado continua registrado.`
+      : 'Todas as aulas planejadas foram registradas e a carga total está coberta.';
+    const r = await showActionPanel({
+      title: 'Concluir treinamento?',
+      subtitle: `${esc(t.nome)}\n${aviso}`,
+      actions: [{ label: 'Concluir treinamento', style: 'primary', value: 'sim' }, { label: 'Cancelar', style: 'ghost', value: 'nao' }]
+    });
+    if (!r || r.action !== 'sim') return;
+    const { data, error } = await sb.from('treinamentos').update({ status: 'concluido' }).eq('id', t.id).select().single();
+    if (error) { alert('Não foi possível concluir: ' + error.message); return; }
+    t = data; selecionadas.clear(); renderTudo();
+  }
+
+  // ---------------- eventos ----------------
+  $('plan-prev').addEventListener('click', () => { const d = new Date(viewYear, viewMonth - 1, 1); viewYear = d.getFullYear(); viewMonth = d.getMonth(); renderMeses(); });
+  $('plan-next').addEventListener('click', () => { const d = new Date(viewYear, viewMonth + 1, 1); viewYear = d.getFullYear(); viewMonth = d.getMonth(); renderMeses(); });
+  $('btn-plan-adicionar').addEventListener('click', adicionarAulas);
+  $('btn-plan-remover').addEventListener('click', removerPlanejamento);
+  $('btn-plan-limpar').addEventListener('click', () => { selecionadas.clear(); msgPlan(''); renderMeses(); atualizarAcoes(); });
+  $('btn-add-instrutor').addEventListener('click', adicionarInstrutor);
+
+  (async () => {
+    session = await requireSession();
+    if (!session) return;
+    const { data: perfil } = await sb.from('profiles').select('role,nome,email').eq('id', session.user.id).maybeSingle();
+    if (perfil && perfil.role === 'apoio') { location.href = 'apoio.html'; return; }
+    meuNome = (perfil && (perfil.nome || perfil.email)) || session.user.email;
+    try { await carregar(); } catch (e) { /* falhar() já mostrou a mensagem */ }
+  })();
+</script>
+</body>
+</html>

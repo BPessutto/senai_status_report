@@ -44,6 +44,10 @@
      nunca a cor de fundo da célula — assim nunca disputa com nem esconde
      visita/compensação/feriado/arquivada, só "empilha" por cima. */
   .cal-cell.cal-has-diag::after{content:'';position:absolute;top:3px;right:3px;width:6px;height:6px;border-radius:50%;background:#0d9488;box-shadow:0 0 0 1px #fff}
+  /* Treinamento no calendário: marcador próprio (quadradinho no canto inferior
+     direito), de forma e posição diferentes da bolinha do diagnóstico — nunca
+     troca a cor de fundo do dia, só empilha por cima. */
+  .cal-cell.cal-has-trein::before{content:'';position:absolute;bottom:3px;right:3px;width:6px;height:6px;border-radius:2px;background:#4f46e5;box-shadow:0 0 0 1px #fff}
   .banco-note-title{font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.4px;color:var(--navy);margin-bottom:8px}
   .banco-linha{font-size:12.5px;color:var(--muted);margin-bottom:6px}
   .banco-linha-item{font-size:12.5px;font-weight:800;color:var(--muted);margin-bottom:4px}
@@ -80,6 +84,29 @@
   .diag-aviso-arquivado strong{font-weight:800}
   #form-diagnostico input:disabled,#form-diagnostico select:disabled,#form-diagnostico textarea:disabled{background:#f5f7fa;color:var(--text);opacity:1;cursor:default}
 
+  /* Card TREINAMENTOS: indicadores + lista simples (mesma linguagem das
+     tabelas de diagnóstico/apoio, sem copiar a complexidade das assessorias). */
+  .trein-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:14px}
+  .trein-stat{border:1px solid #bfd3e5;border-radius:10px;padding:10px 12px;background:#eaf2fb;min-width:0}
+  .trein-stat-rotulo{font-size:9.5px;font-weight:800;letter-spacing:.5px;text-transform:uppercase;color:var(--muted)}
+  .trein-stat-valor{font-size:22px;font-weight:800;color:var(--navy);line-height:1.2}
+  .trein-stat-valor.texto{font-size:13px;line-height:1.35;overflow-wrap:anywhere}
+  .trein-lista{display:flex;flex-direction:column;gap:8px}
+  .trein-row{display:grid;grid-template-columns:2fr .9fr .9fr 1.2fr;gap:12px;align-items:center;background:#fbfcfe;border:1px solid var(--border);border-radius:8px;padding:10px 12px;color:inherit;text-decoration:none;transition:background .12s,border-color .12s}
+  .trein-row:hover,.trein-row:focus-visible{background:#eef4fb;border-color:#bfd3e5;outline:none}
+  .trein-nome{font-size:13.5px;font-weight:800;color:var(--navy);overflow-wrap:anywhere}
+  .trein-empresa{font-size:12px;color:var(--muted);overflow-wrap:anywhere}
+  .trein-horas{font-size:12px;color:var(--text);font-variant-numeric:tabular-nums}
+  .trein-vazio{font-size:12.5px;line-height:1.5;color:var(--muted)}
+  .trein-status{display:inline-block;font-size:10.5px;font-weight:800;padding:3px 9px;border-radius:var(--radius-pill);white-space:nowrap}
+  .trein-status.planejado{background:#dbeafe;color:#1e40af}
+  .trein-status.em_andamento{background:#e0e7ff;color:#3730a3}
+  .trein-status.concluido{background:var(--greenbg);color:var(--green)}
+  .trein-status.cancelado{background:#e2e8f0;color:#475569}
+  @media(max-width:820px){
+    .trein-row{grid-template-columns:1fr;gap:6px}
+  }
+
   @media(max-width:820px){
     .diag-table-head{display:none}
     .diag-row{grid-template-columns:1fr;gap:6px}
@@ -112,6 +139,18 @@
   <div id="grid-titulo" class="hidden" style="font-size:12px;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:.4px;margin:14px 0 -6px"></div>
   <div id="grid" class="grid"></div>
   <div id="empty-state" class="empty-state hidden"></div>
+
+  <div class="card hidden" id="treinamentos-card">
+    <div class="card-title">
+      <span>Treinamentos</span>
+      <div style="display:flex;gap:10px;align-items:center">
+        <button type="button" class="link-btn" id="btn-toggle-trein-encerrados">Ver encerrados</button>
+        <button type="button" class="btn btn-primary btn-sm hidden" id="btn-novo-treinamento">+ Novo treinamento</button>
+      </div>
+    </div>
+    <div id="treinamentos-stats" class="trein-stats"></div>
+    <div id="treinamentos-list"></div>
+  </div>
 
   <div class="card hidden" id="diagnosticos-card">
     <div class="card-title">
@@ -234,6 +273,8 @@
   import { defaultState, defaultStateMover } from './js/stage-template.js';
   import { WEEKDAY_LABELS, MONTH_NAMES, todayISO, fmtDateBR, buildMonthGrid, parseBRDateToISO, colorForIndex, nationalHolidayMap } from './js/calendar-utils.js';
   import { showActionPanel } from './js/action-panel.js';
+  import { statusLabel, statusAtivo, statusEncerrado, resumoHoras, estadoDoDia } from './js/treinamentos.js';
+  import { abrirFormTreinamento } from './js/treinamento-form.js';
 
   const grid = document.getElementById('grid');
   const emptyState = document.getElementById('empty-state');
@@ -286,6 +327,16 @@
   let diagnosticosArquivadosAbertos = false;
   let editingDiagnosticoId = null;
   const PROGRAMA_LABEL = { BP: 'Brasil + Produtivo', MOVER: 'MOVER – HandsOn', JTD: 'Jornada de Transformação Digital' };
+
+  // Treinamentos (public.treinamentos / treinamento_instrutores / treinamento_aulas):
+  // modalidade própria, fora de B+P/MOVER — NÃO entra em nenhum indicador de
+  // assessoria nem no banco de horas. `treinamentos` = onde sou responsável ou
+  // instrutor vinculado; `treinAulas` = todas as linhas de aula desses
+  // treinamentos; `minhasAulas` = só as MINHAS linhas (calendário individual).
+  let treinamentos = [];
+  let treinAulas = [];
+  let minhasAulas = [];
+  let treinEncerradosAbertos = false;
 
   async function carregarConsultoresDisponiveis(){
     const { data, error } = await sb.rpc('list_consultores');
@@ -509,7 +560,7 @@
     // calendário aparecer mesmo pra quem não tem (ou ainda não tem) nenhuma
     // assessoria, só diagnóstico — inclui consolidado pra não sumir o card
     // de quem só tem diagnósticos já arquivados.
-    if ((isOwnerOfSomething || temColaboracao || diagnosticos.length || diagnosticosArquivados.length) && !mostrarArquivadas) {
+    if ((isOwnerOfSomething || temColaboracao || diagnosticos.length || diagnosticosArquivados.length || minhasAulas.length) && !mostrarArquivadas) {
       ownedAssessoriasSorted = ativas
         .filter(r => r.owner_id === effectiveUserId)
         .sort((a,b) => String(a.created_at).localeCompare(String(b.created_at)));
@@ -530,6 +581,113 @@
     } else {
       calendarioCard.classList.add('hidden');
     }
+  }
+
+
+  // ============================================================
+  // Treinamentos
+  // ============================================================
+  async function loadTreinamentos(){
+    const card = document.getElementById('treinamentos-card');
+    card.classList.remove('hidden');
+    document.getElementById('btn-novo-treinamento').classList.toggle('hidden', isGestorUser);
+    const [donos, vinculos] = await Promise.all([
+      sb.from('treinamentos').select('*').eq('owner_id', effectiveUserId),
+      sb.from('treinamento_instrutores').select('treinamento_id').eq('instrutor_id', effectiveUserId)
+    ]);
+    const erro = donos.error || vinculos.error;
+    if (erro) {
+      document.getElementById('treinamentos-stats').innerHTML = '';
+      document.getElementById('treinamentos-list').innerHTML = `<div class="error-box">Não foi possível carregar os treinamentos: ${escapeAttr(erro.message)}</div>`;
+      return;
+    }
+    const idsDono = new Set((donos.data || []).map(t => t.id));
+    const idsVinc = (vinculos.data || []).map(v => v.treinamento_id).filter(id => !idsDono.has(id));
+    let outros = [];
+    if (idsVinc.length) {
+      const r = await sb.from('treinamentos').select('*').in('id', idsVinc);
+      outros = r.data || [];
+    }
+    treinamentos = [...(donos.data || []), ...outros]
+      .sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)));
+    treinAulas = [];
+    if (treinamentos.length) {
+      const r = await sb.from('treinamento_aulas').select('*').in('treinamento_id', treinamentos.map(t => t.id));
+      treinAulas = r.data || [];
+    }
+    minhasAulas = treinAulas.filter(a => a.instrutor_id === effectiveUserId);
+    renderTreinamentos();
+  }
+
+  function treinamentoPorId(id){ return treinamentos.find(t => t.id === id) || null; }
+
+  function treinamentosDoDia(iso){
+    return minhasAulas.filter(a => a.data_iso === iso);
+  }
+
+  function treinDetalheTexto(a){
+    const t = treinamentoPorId(a.treinamento_id) || {};
+    return [
+      'TREINAMENTO',
+      `Empresa: ${t.empresa_nome || '—'}`,
+      `Treinamento: ${t.nome || '—'}`,
+      `Proposta: ${t.proposta || '—'}`,
+      `Instrutor: ${a.instrutor_nome || '—'}`,
+      a.realizada
+        ? `Realizada: ${a.horas_realizadas}h (planejado ${a.horas_planejadas}h)`
+        : `Planejada: ${a.horas_planejadas}h`,
+      `Deslocamento: ${a.realizada ? (a.deslocamento_realizado || 0) : (a.deslocamento_planejado || 0)}h${a.realizada ? '' : ' (previsto)'}`
+    ].join('\n');
+  }
+
+  function renderTreinamentos(){
+    const stats = document.getElementById('treinamentos-stats');
+    const wrap = document.getElementById('treinamentos-list');
+    const hoje = todayISO();
+    const ativos = treinamentos.filter(t => t.status === 'em_andamento').length;
+    const planejados = treinamentos.filter(t => t.status === 'planejado').length;
+    const encerrados = treinamentos.filter(t => statusEncerrado(t.status));
+    const proxima = minhasAulas
+      .filter(a => !a.realizada && a.data_iso >= hoje && statusAtivo((treinamentoPorId(a.treinamento_id) || {}).status))
+      .sort((a, b) => a.data_iso.localeCompare(b.data_iso))[0];
+    const proximaTxt = proxima
+      ? `${fmtDateBR(proxima.data_iso)} · ${escapeAttr((treinamentoPorId(proxima.treinamento_id) || {}).nome || '')}`
+      : 'Nenhuma aula planejada';
+    stats.innerHTML = `
+      <div class="trein-stat"><div class="trein-stat-rotulo">Em andamento</div><div class="trein-stat-valor">${ativos}</div></div>
+      <div class="trein-stat"><div class="trein-stat-rotulo">Planejados</div><div class="trein-stat-valor">${planejados}</div></div>
+      <div class="trein-stat"><div class="trein-stat-rotulo">Próxima aula</div><div class="trein-stat-valor texto">${proximaTxt}</div></div>`;
+
+    const toggle = document.getElementById('btn-toggle-trein-encerrados');
+    toggle.classList.toggle('hidden', !encerrados.length);
+    toggle.textContent = treinEncerradosAbertos ? 'Ocultar encerrados' : `Ver encerrados (${encerrados.length})`;
+    const visiveis = treinamentos.filter(t => treinEncerradosAbertos || !statusEncerrado(t.status));
+    if (!visiveis.length) {
+      wrap.innerHTML = `<div class="trein-vazio">${isGestorUser ? 'Nenhum treinamento para este consultor.' : 'Nenhum treinamento em aberto. Use "+ Novo treinamento" para cadastrar o primeiro.'}</div>`;
+      return;
+    }
+    wrap.innerHTML = `<div class="trein-lista">${visiveis.map(t => {
+      const r = resumoHoras(t.carga_horaria, treinAulas.filter(a => a.treinamento_id === t.id));
+      const papel = t.owner_id === effectiveUserId ? 'Responsável' : 'Instrutor';
+      return `<a class="trein-row" href="treinamento.html?id=${encodeURIComponent(t.id)}">
+        <div><div class="trein-nome">${escapeAttr(t.nome)}</div><div class="trein-empresa">${escapeAttr(t.empresa_nome)}</div></div>
+        <div><span class="trein-status ${escapeAttr(t.status)}">${escapeAttr(statusLabel(t.status))}</span></div>
+        <div class="role-tag">${papel}</div>
+        <div class="trein-horas">${r.realizado}h realiz. · ${r.planejado}h plan. · ${r.carga}h total</div>
+      </a>`;
+    }).join('')}</div>`;
+  }
+
+  async function novoTreinamento(){
+    if (isGestorUser) return;
+    const { data: assess } = await sb.from('assessorias').select('cliente_nome').eq('owner_id', effectiveUserId);
+    const sugestoes = [...new Set([
+      ...(assess || []).map(a => a.cliente_nome),
+      ...treinamentos.map(t => t.empresa_nome)
+    ].filter(Boolean))].sort((a, b) => a.localeCompare(b));
+    const salvo = await abrirFormTreinamento({ sb, userId: session.user.id, responsavelNome: meuNome, empresasSugeridas: sugestoes });
+    // Cadastrar -> abrir: já cai na tela do treinamento (equipe, planejamento).
+    if (salvo) window.location.href = `treinamento.html?id=${encodeURIComponent(salvo.id)}`;
   }
 
   // ============================================================
@@ -993,6 +1151,14 @@
         const diagTitle = diagHoje.map(diagDetalheTexto).join('\n\n');
         title = title ? `${title}\n\n${diagTitle}` : diagTitle;
       }
+      // Treinamento: marcador próprio (quadradinho), só as MINHAS aulas — a
+      // linha de outro instrutor nunca aparece como se fosse minha.
+      const treinHoje = treinamentosDoDia(iso);
+      if (treinHoje.length) {
+        cls += ' cal-has-trein';
+        const treinTitle = treinHoje.map(treinDetalheTexto).join('\n\n');
+        title = title ? `${title}\n\n${treinTitle}` : treinTitle;
+      }
       return `<div class="${cls}" ${style} data-date="${iso}" data-clickable role="button" tabindex="0" title="${escapeAttr(title)}">${d}</div>`;
     }).join('');
     return `<div class="cal-month">
@@ -1009,7 +1175,8 @@
       + `<span><i style="background:var(--compbg)"></i>Compensação</span>`
       + `<span><i style="background:#fef3c7"></i>Feriado</span>`
       + ((arquivadasParaCalendario.length || colaboracaoArquivadasParaCalendario.length) ? `<span><i style="background:#e2e8f0"></i>Encerrada (arquivada)</span>` : '')
-      + ((diagnosticos.length || diagnosticosArquivados.length) ? `<span><i style="background:#0d9488;border-radius:50%"></i>Diagnóstico</span>` : '');
+      + ((diagnosticos.length || diagnosticosArquivados.length) ? `<span><i style="background:#0d9488;border-radius:50%"></i>Diagnóstico</span>` : '')
+      + (minhasAulas.length ? `<span><i style="background:#4f46e5;border-radius:2px"></i>Treinamento</span>` : '');
     const meses = document.getElementById('calendario-meses');
     let html = '';
     for (let m = 0; m < 12; m++) html += renderMesConsolidado(calendarYear, m);
@@ -1140,6 +1307,23 @@
     // Ativo e consolidado aparecem juntos (diagnosticosDoDia); o painel é
     // sempre somente "Fechar" pra diagnóstico, nunca oferece editar/excluir/
     // consolidar aqui — vale igual pros dois status.
+    // Treinamento: mesma regra de prioridade do diagnóstico (só chega aqui se o
+    // dia não caiu em assessoria/compensação/feriado/arquivada). Consulta a(s)
+    // aula(s) do dia e oferece abrir o treinamento.
+    const treinHoje = treinamentosDoDia(iso);
+    if (treinHoje.length) {
+      const alvo = treinHoje[0];
+      const result = await showActionPanel({
+        title: fmtDateBR(iso),
+        subtitle: treinHoje.map(treinDetalheTexto).join('\n\n'),
+        actions: [
+          { label: treinHoje.length > 1 ? 'Abrir o primeiro treinamento' : 'Abrir treinamento', style: 'primary', value: 'abrir' },
+          { label: 'Fechar', style: 'ghost', value: 'fechar' }
+        ]
+      });
+      if (result && result.action === 'abrir') window.location.href = `treinamento.html?id=${encodeURIComponent(alvo.treinamento_id)}`;
+      return;
+    }
     const diagHoje = diagnosticosDoDia(iso);
     if (diagHoje.length) {
       await showActionPanel({
@@ -1355,6 +1539,11 @@
   });
 
   document.getElementById('btn-diagnostico').addEventListener('click', () => openDiagnosticoModal(null));
+  document.getElementById('btn-novo-treinamento').addEventListener('click', novoTreinamento);
+  document.getElementById('btn-toggle-trein-encerrados').addEventListener('click', () => {
+    treinEncerradosAbertos = !treinEncerradosAbertos;
+    renderTreinamentos();
+  });
   document.getElementById('btn-cancelar-diagnostico').addEventListener('click', closeDiagnosticoModal);
   document.getElementById('btn-desarquivar-diagnostico').addEventListener('click', desarquivarDiagnostico);
   document.getElementById('btn-toggle-diag-arquivados').addEventListener('click', () => {
@@ -1466,6 +1655,9 @@
     // diagnosticos na primeira renderização, pra decidir se aparece mesmo
     // sem nenhuma assessoria e pra desenhar as bolinhas desde o início.
     await loadDiagnosticos();
+    // Também antes de loadAssessorias(): o calendário lê minhasAulas já na
+    // primeira renderização (marcador de Treinamento).
+    await loadTreinamentos();
     await loadAssessorias();
   })();
 </script>
