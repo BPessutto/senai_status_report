@@ -113,3 +113,12 @@ export function totaisPlanejamento(state, totalReal) {
   const planejado = arred2(pendentes.reduce((s, p) => s + Number(p.horas || 0), 0));
   return { planejado, visitasPendentes: pendentes.length, aPlanejar: Math.max(0, arred2(state.totalPrevisto - totalReal - planejado)) };
 }
+
+// O consultor participou desta entrada (visita realizada ou planejada)? Mesma
+// regra do deslocamento no painel/gestor: com participantes[] só quem consta
+// nela; sem (dado antigo), só o dono da assessoria. Deslocamento é por visita e
+// cada participante recebe o valor integral (não dividido).
+export function participaDaEntrada(entrada, consultorId, ownerId) {
+  if (Array.isArray(entrada.participantes)) return entrada.participantes.some(p => p.consultorId === consultorId);
+  return consultorId === ownerId;
+}
