@@ -291,10 +291,11 @@ h1{margin:0;font-size:22px;font-weight:800}
 .plan-section-titulo{display:flex;align-items:center;gap:8px;margin:0 0 4px;font-size:12px;font-weight:800;letter-spacing:.4px;text-transform:uppercase;color:var(--navy)}
 .plan-section-titulo::before{content:'';width:3px;height:14px;border-radius:2px;background:var(--blue)}
 .plan-section-sub{margin:0 0 12px;font-size:12px;color:var(--muted);line-height:1.4}
-.plan-generator-row{display:flex;gap:14px;flex-wrap:wrap;align-items:flex-end}
+.plan-generator-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px 14px;align-items:end}
+.plan-generator-row>.field:first-child,.plan-generator-row>.plan-generator-btn-wrap{grid-column:1/-1}
 .plan-generator-actions{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;padding-bottom:14px;border-bottom:1px dashed var(--border)}
 .plan-generator-btn-wrap{display:flex}
-.plan-generator-btn-wrap .btn{white-space:nowrap}
+.plan-generator-btn-wrap .btn{white-space:normal;text-align:center}
 .plan-weekdays{display:flex;gap:8px;flex-wrap:wrap}
 .plan-weekdays label{display:flex;align-items:center;gap:4px;font-size:11px;font-weight:600;color:var(--text);text-transform:none;cursor:pointer}
 .plan-weekdays input{width:14px;height:14px}
@@ -350,22 +351,16 @@ h1{margin:0;font-size:22px;font-weight:800}
 .cal-cell:not(.cal-empty):not(.cal-head):not(.cal-ocupada):not(.cal-compensacao):not(.cal-feriado){cursor:pointer}
 /* Área "Planejar visitas" (composer): 3 blocos (etapa, equipe, datas) + barra de ações. Só visual. */
 .plan-composer{border:1px solid var(--border);border-radius:12px;padding:14px;margin-bottom:14px;background:#f4f8fc}
-.plan-blocos{display:flex;flex-wrap:wrap;gap:12px;margin-bottom:12px}
-.plan-bloco{flex:1 1 280px;min-width:0;background:#fff;border:1px solid var(--border);border-radius:10px;padding:12px 14px}
-/* Gerador automático: critérios (mais campos) à esquerda, consultores da
-   geração (compacto) à direita — mesmo padrão box-in-box do composer. Sem
-   equipe vinculada a 2ª seção fica oculta e a 1ª ocupa a linha toda sozinha
-   (flex-grow cuida disso, sem precisar de regra extra). */
-.plan-bloco-criterios{flex:1.6 1 360px}
-.plan-bloco-gerador-equipe{flex:1 1 240px}
-/* Configuração das visitas: mesma linguagem visual do gerador — equipe à
-   esquerda (começa pela equipe, não pelo deslocamento), datas+confirmação à
-   direita (mais denso: deslocamento, chips de datas e as 4 ações). Os dois
-   lados ficam sempre visíveis (ao contrário do gerador, aqui nunca falta
-   conteúdo: sem equipe vinculada, a coluna da esquerda mostra o campo avulso
-   "Horas por visita" no lugar da lista). */
-.plan-bloco-composer-equipe{flex:1 1 280px}
-.plan-bloco-composer-datas{flex:1.6 1 360px}
+.plan-blocos{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:0 20px;margin-bottom:12px;align-items:start}
+/* Mesma grade 40/60 nos dois containers do planejamento: equipe à esquerda
+   (gerador: "Consultores da geração"; configuração: "Equipe da assessoria"),
+   critérios/datas à direita. Os blocos são planos (sem caixa própria) — só um
+   divisor discreto entre as colunas — pra não aninhar borda dentro de borda. */
+.plan-bloco{min-width:0;padding:2px 0}
+.plan-bloco+.plan-bloco{padding-left:20px;border-left:1px dashed var(--border)}
+/* Gerador sem equipe vinculada: a coluna da equipe fica oculta e os critérios
+   ocupam a linha toda (sem divisor). */
+.plan-bloco-gerador-equipe.hidden+.plan-bloco-criterios{grid-column:1/-1;padding-left:0;border-left:0}
 .plan-bloco-titulo{display:flex;align-items:center;gap:8px;margin:0 0 10px;font-size:11px;font-weight:800;letter-spacing:.5px;text-transform:uppercase;color:var(--navy)}
 .plan-bloco-titulo::before{content:'';width:3px;height:13px;border-radius:2px;background:var(--blue)}
 .plan-bloco-subtitulo{margin:14px 0 8px;font-size:10.5px;font-weight:800;letter-spacing:.5px;text-transform:uppercase;color:var(--muted)}
@@ -417,7 +412,9 @@ h1{margin:0;font-size:22px;font-weight:800}
 .plan-desloc-field input{padding:6px 8px;font-size:12px;background:#fbfcfe}
 @media(max-width:640px){
   .plan-composer{padding:10px}
-  .plan-bloco{flex-basis:100%;padding:10px 12px}
+  .plan-blocos{grid-template-columns:minmax(0,1fr);gap:16px}
+  .plan-bloco+.plan-bloco{padding-left:0;border-left:0;padding-top:14px;border-top:1px dashed var(--border)}
+  .plan-bloco-gerador-equipe.hidden+.plan-bloco-criterios{padding-top:0;border-top:0}
   .plan-composer-actions .btn{flex:1 1 100%;justify-content:center}
   .plan-composer-actions .plan-btn-aviso{margin-left:0}
   .plan-chips{max-height:150px}
@@ -640,6 +637,11 @@ h1{margin:0;font-size:22px;font-weight:800}
       <h3 class="plan-section-titulo">Gerador automático de visitas</h3>
       <p class="plan-section-sub">Defina os critérios e gere automaticamente as datas sugeridas.</p>
       <div class="plan-blocos">
+        <section class="plan-bloco plan-bloco-gerador-equipe hidden" id="plan-gerador-equipe-wrap">
+          <h4 class="plan-bloco-titulo">Consultores da geração</h4>
+          <div id="plan-gerador-equipe-lista"></div>
+          <div id="plan-gerador-equipe-total"></div>
+        </section>
         <section class="plan-bloco plan-bloco-criterios">
           <h4 class="plan-bloco-titulo">Critérios de geração</h4>
           <div class="plan-generator-row">
@@ -674,11 +676,6 @@ h1{margin:0;font-size:22px;font-weight:800}
               <button type="button" class="btn btn-primary" id="btn-gerar-datas">Gerar datas até completar a carga horária</button>
             </div>
           </div>
-        </section>
-        <section class="plan-bloco plan-bloco-gerador-equipe hidden" id="plan-gerador-equipe-wrap">
-          <h4 class="plan-bloco-titulo">Consultores da geração</h4>
-          <div id="plan-gerador-equipe-lista"></div>
-          <div id="plan-gerador-equipe-total"></div>
         </section>
       </div>
     </div>
