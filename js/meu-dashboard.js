@@ -47,6 +47,72 @@ export function statusDoMes(ano, mes, hoje) {
   return ref < atual ? 'encerrado' : (ref === atual ? 'atual' : 'futuro');
 }
 
+// ---------- 0) capacidade ajustada por férias ----------
+// Férias NÃO são horas trabalhadas: só reduzem a CAPACIDADE do mês, proporcionalmente
+// aos dias úteis (segunda a sexta):
+//     capacidade ajustada = 144 x (dias úteis disponíveis / dias úteis do mês)
+// Feriados (nacionais, estaduais, municipais) NÃO são considerados nesta versão.
+// Todas as datas são strings ISO 'AAAA-MM-DD' (DATE do Postgres), tratadas em UTC
+// só para calcular o dia da semana — nunca viram horário local (sem deriva de fuso).
+const ehDiaUtil = (iso) => { const d = diaDaSemana(iso); return d >= 1 && d <= 5; };
+
+// Dias corridos de um intervalo inclusivo (fim >= início).
+export function diasCorridosNoIntervalo(iniISO, fimISO) {
+  const [y1, m1, d1] = iniISO.split('-').map(Number), [y2, m2, d2] = fimISO.split('-').map(Number);
+  return Math.round((Date.UTC(y2, m2 - 1, d2) - Date.UTC(y1, m1 - 1, d1)) / 86400000) + 1;
+}
+// Dias úteis (seg-sex) de um intervalo inclusivo. Intervalo inválido = 0.
+export function diasUteisNoIntervalo(iniISO, fimISO) {
+  if (!iniISO || !fimISO || fimISO < iniISO) return 0;
+  let n = 0;
+  for (let d = iniISO; d <= fimISO; d = addDias(d, 1)) if (ehDiaUtil(d)) n++;
+  return n;
+}
+export function diasUteisDoMes(ano, mes) { return diasUteisNoIntervalo(inicioDoMes(ano, mes), fimDoMes(ano, mes)); }
+
+// Períodos de férias cadastrados: [{ data_inicio, data_fim, ... }]. Um dia coberto por
+// mais de um período (o banco impede, mas aqui também) é descontado UMA vez só.
+const periodosFerias = (ferias) => (ferias || []).filter(f => f && f.data_inicio && f.data_fim && f.data_fim >= f.data_inicio);
+export function diaEmFerias(ferias, iso) { return periodosFerias(ferias).some(f => iso >= f.data_inicio && iso <= f.data_fim); }
+export function diasUteisFeriasNoMes(ferias, ano, mes) {
+  const fim = fimDoMes(ano, mes);
+  let n = 0;
+  for (let d = inicioDoMes(ano, mes); d <= fim; d = addDias(d, 1)) if (ehDiaUtil(d) && diaEmFerias(ferias, d)) n++;
+  return n;
+}
+// Capacidade do mês. `capacidade` (valor exato, usado nas contas) e os campos
+// arredondados exibidos. Sem dias úteis disponíveis: capacidade 0 e `semCapacidade`.
+export function capacidadeDoMes(ferias, ano, mes) {
+  const uteis = diasUteisDoMes(ano, mes), diasFerias = Math.min(uteis, diasUteisFeriasNoMes(ferias, ano, mes));
+  const disponiveis = uteis - diasFerias;
+  const exata = uteis > 0 ? CAPACIDADE_MENSAL * disponiveis / uteis : 0;
+  return {
+    original: CAPACIDADE_MENSAL, diasUteisMes: uteis, diasUteisFerias: diasFerias, diasUteisDisponiveis: disponiveis,
+    exata, capacidade: arred(exata), descontada: arred(CAPACIDADE_MENSAL - exata),
+    meta: arred(exata * META_OCUPACAO), semCapacidade: !(exata > 0),
+  };
+}
+// Verificação de um período novo/editado contra os existentes (o banco também
+// impede a sobreposição; aqui é só para avisar antes e com mensagem clara).
+export function validarPeriodoFerias({ data_inicio, data_fim }, existentes = [], ignorarId = null) {
+  const dataOk = (v) => /^\d{4}-\d{2}-\d{2}$/.test(v || '') && !Number.isNaN(Date.parse(v + 'T00:00:00Z')) && new Date(v + 'T00:00:00Z').toISOString().slice(0, 10) === v;
+  if (!data_inicio) return 'Informe a data inicial.';
+  if (!data_fim) return 'Informe a data final.';
+  if (!dataOk(data_inicio) || !dataOk(data_fim)) return 'Data inválida.';
+  if (data_fim < data_inicio) return 'A data final não pode ser anterior à data inicial.';
+  const conflito = periodosFerias(existentes).find(f => f.id !== ignorarId && f.data_inicio <= data_fim && f.data_fim >= data_inicio);
+  if (conflito) return `Este período se sobrepõe a outro já cadastrado (${conflito.data_inicio.split('-').reverse().join('/')} a ${conflito.data_fim.split('-').reverse().join('/')}).`;
+  return null;
+}
+// Atendimentos (realizados ou planejados) em dias de férias: NÃO bloqueia nada,
+// só devolve a lista para sinalizar a inconsistência no dashboard.
+export function atendimentosEmFerias(atend, ferias) {
+  return atend.filter(a => (a.estado === 'realizado' || a.estado === 'planejado') && a.horas > 0 && diaEmFerias(ferias, a.dataISO));
+}
+export function proximasFerias(ferias, hoje) {
+  return periodosFerias(ferias).filter(f => f.data_fim >= hoje).sort((a, b) => a.data_inicio.localeCompare(b.data_inicio))[0] || null;
+}
+
 // ---------- 1) lista plana de atendimentos ----------
 // estado: 'realizado' | 'planejado' (data >= hoje, ainda não realizado) |
 //         'atrasado' (planejado com data passada e sem registro — NÃO conta como
@@ -147,11 +213,13 @@ export function resumoPeriodo(atend, inicio, fim, capacidade) {
   }
   const meta = arred(capacidade * META_OCUPACAO);
   const r = {
-    capacidade, meta,
+    capacidade: arred(capacidade), meta,
     realizado: arred(realizado), planejado: arred(planejado), atrasado: arred(atrasado),
     comprometido: arred(realizado + planejado),
-    ocupRealizada: capacidade > 0 ? arred(realizado / capacidade * 100) : 0,
-    ocupComprometida: capacidade > 0 ? arred((realizado + planejado) / capacidade * 100) : 0,
+    // Capacidade 0 (mês todo de férias): ocupação é N/A (null) — nunca 0% nem divisão por zero.
+    ocupRealizada: capacidade > 0 ? arred(realizado / capacidade * 100) : null,
+    ocupComprometida: capacidade > 0 ? arred((realizado + planejado) / capacidade * 100) : null,
+    semCapacidade: !(capacidade > 0),
     restanteMeta: arred(Math.max(0, meta - realizado)),
     restanteMetaComprometido: arred(Math.max(0, meta - realizado - planejado)),
     deslocRealizado: arred(deslocReal), deslocPlanejado: arred(deslocPlan),
@@ -159,29 +227,42 @@ export function resumoPeriodo(atend, inicio, fim, capacidade) {
     deslocamentosRealizados: noPeriodo(atend, inicio, fim).filter(a => a.estado === 'realizado' && a.deslocamento > 0).length,
     deslocamentosPlanejados: noPeriodo(atend, inicio, fim).filter(a => a.estado === 'planejado' && a.deslocamento > 0).length,
   };
-  r.atingiuMeta = r.realizado >= meta;
+  r.atingiuMeta = capacidade > 0 ? r.realizado >= meta : null; // null = N/A
   return r;
 }
 
-export function resumoMes(atend, ano, mes, hoje) {
-  return { ano, mes, status: statusDoMes(ano, mes, hoje), ...resumoPeriodo(atend, inicioDoMes(ano, mes), fimDoMes(ano, mes), CAPACIDADE_MENSAL) };
+export function resumoMes(atend, ano, mes, hoje, ferias = []) {
+  const c = capacidadeDoMes(ferias, ano, mes);
+  return {
+    ano, mes, status: statusDoMes(ano, mes, hoje), ...resumoPeriodo(atend, inicioDoMes(ano, mes), fimDoMes(ano, mes), c.exata),
+    capacidadeOriginal: c.original, diasUteisMes: c.diasUteisMes, diasUteisFerias: c.diasUteisFerias,
+    capacidadeDescontada: c.descontada, comFerias: c.diasUteisFerias > 0,
+  };
 }
 
-// Ano: 12 meses + totais. "Ocupação anual" usa a capacidade do ANO INTEIRO
-// (12 x 144); o desempenho realizado é medido à parte só nos meses ENCERRADOS,
-// para não misturar meses futuros (ou o mês ainda em curso) com o realizado.
-export function resumoAno(atend, ano, hoje) {
-  const meses = Array.from({ length: 12 }, (_, i) => resumoMes(atend, ano, i + 1, hoje));
-  const total = resumoPeriodo(atend, `${ano}-01-01`, `${ano}-12-31`, CAPACIDADE_MENSAL * 12);
+// Ano: 12 meses + totais. A capacidade anual é a SOMA das capacidades ajustadas dos
+// 12 meses (1.728h sem férias). "Ocupação anual" = realizado do ano / capacidade
+// anual ajustada. O desempenho frente à meta (acumulado) só é medido nos meses
+// ENCERRADOS e COM capacidade, para não misturar o mês em curso, os futuros ou
+// meses inteiros de férias com o realizado.
+export function resumoAno(atend, ano, hoje, ferias = []) {
+  const meses = Array.from({ length: 12 }, (_, i) => resumoMes(atend, ano, i + 1, hoje, ferias));
+  const capExata = Array.from({ length: 12 }, (_, i) => capacidadeDoMes(ferias, ano, i + 1).exata).reduce((s, x) => s + x, 0);
+  const total = resumoPeriodo(atend, `${ano}-01-01`, `${ano}-12-31`, capExata);
+  const diasFerias = meses.reduce((s, m) => s + m.diasUteisFerias, 0);
+  total.capacidadeOriginal = CAPACIDADE_MENSAL * 12; total.diasUteisFerias = diasFerias;
+  total.capacidadeDescontada = arred(CAPACIDADE_MENSAL * 12 - capExata); total.comFerias = diasFerias > 0;
   const encerrados = meses.filter(m => m.status === 'encerrado');
-  const realizadoEnc = arred(encerrados.reduce((s, m) => s + m.realizado, 0));
-  const capEnc = CAPACIDADE_MENSAL * encerrados.length;
+  const avaliados = encerrados.filter(m => !m.semCapacidade);
+  const realizadoAv = arred(avaliados.reduce((s, m) => s + m.realizado, 0));
+  const capAv = avaliados.reduce((s, m) => s + m.capacidade, 0);
   return {
     ano, meses, total,
     mesesEncerrados: encerrados.length,
-    mesesNaMeta: encerrados.filter(m => m.atingiuMeta).length,
-    realizadoMesesEncerrados: realizadoEnc,
-    ocupMesesEncerrados: capEnc > 0 ? arred(realizadoEnc / capEnc * 100) : null,
+    mesesAvaliados: avaliados.length, // encerrados e com capacidade disponível
+    mesesNaMeta: avaliados.filter(m => m.atingiuMeta).length,
+    realizadoMesesEncerrados: realizadoAv,
+    ocupMesesEncerrados: capAv > 0 ? arred(realizadoAv / capAv * 100) : null,
   };
 }
 
@@ -276,12 +357,19 @@ export function resumoPorAtendimento(atend, inicio, fim) {
 
 // ---------- 7) texto automático (determinístico, só com números reais) ----------
 export const fmtH = (n) => `${arred(n).toLocaleString('pt-BR', { maximumFractionDigits: 2 })}h`;
-export const fmtPct = (n) => `${(Math.round(num(n) * 10) / 10).toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`;
+export const fmtPct = (n) => (n == null ? 'N/A' : `${(Math.round(num(n) * 10) / 10).toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`);
 
 export function resumoTextoMensal({ rotuloMes, r, modalidades, banco }) {
   const frases = [];
+  if (r.comFerias) {
+    frases.push(r.semCapacidade
+      ? `Em ${rotuloMes} todos os ${r.diasUteisMes} dias úteis estão em férias: sem capacidade disponível (ocupação N/A).`
+      : `Férias: ${r.diasUteisFerias} de ${r.diasUteisMes} dias úteis, reduzindo a capacidade de ${fmtH(r.capacidadeOriginal)} para ${fmtH(r.capacidade)} (meta ajustada ${fmtH(r.meta)}).`);
+  }
   if (r.realizado === 0 && r.planejado === 0) {
     frases.push(`Em ${rotuloMes} não há atendimento realizado nem planejado registrado.`);
+  } else if (r.semCapacidade) {
+    frases.push(`Foram registradas ${fmtH(r.realizado)} realizadas e ${fmtH(r.planejado)} planejadas em mês sem capacidade (conferir os registros).`);
   } else {
     const dif = arred(r.realizado - r.meta);
     frases.push(`Em ${rotuloMes} foram realizadas ${fmtH(r.realizado)} de atendimento (${fmtPct(r.ocupRealizada)} da capacidade de ${fmtH(r.capacidade)}), `
@@ -300,9 +388,10 @@ export function resumoTextoMensal({ rotuloMes, r, modalidades, banco }) {
 export function resumoTextoAnual({ ano, a, modalidades, banco }) {
   const t = a.total, frases = [];
   if (t.realizado === 0 && t.planejado === 0) return [`Em ${ano} não há atendimento realizado nem planejado registrado.`];
-  frases.push(`Em ${ano} foram realizadas ${fmtH(t.realizado)} de atendimento, ${fmtPct(t.ocupRealizada)} da capacidade anual de ${fmtH(t.capacidade)} (meta ${fmtH(t.meta)}).`);
-  if (a.mesesEncerrados > 0) {
-    frases.push(`${a.mesesNaMeta} de ${a.mesesEncerrados} mês(es) encerrado(s) atingiram a meta de 80%; nos meses encerrados a ocupação foi ${fmtPct(a.ocupMesesEncerrados)}.`);
+  frases.push(`Em ${ano} foram realizadas ${fmtH(t.realizado)} de atendimento, ${fmtPct(t.ocupRealizada)} da capacidade anual ${t.comFerias ? 'ajustada ' : ''}de ${fmtH(t.capacidade)} (meta ${fmtH(t.meta)}).`);
+  if (t.comFerias) frases.push(`Férias: ${t.diasUteisFerias} dias úteis no ano reduziram a capacidade de ${fmtH(t.capacidadeOriginal)} para ${fmtH(t.capacidade)} (${fmtH(t.capacidadeDescontada)} descontadas).`);
+  if (a.mesesAvaliados > 0) {
+    frases.push(`${a.mesesNaMeta} de ${a.mesesAvaliados} mês(es) encerrado(s) com capacidade atingiram a meta de 80%; nos meses encerrados a ocupação foi ${fmtPct(a.ocupMesesEncerrados)}.`);
   } else frases.push('Nenhum mês do ano está encerrado ainda; o realizado não é comparável à meta.');
   if (t.planejado > 0) frases.push(`Há ${fmtH(t.planejado)} planejadas ainda não realizadas (ocupação comprometida do ano: ${fmtPct(t.ocupComprometida)}).`);
   const top = [...modalidades].filter(m => m.horas > 0).sort((x, y) => y.horas - x.horas)[0];

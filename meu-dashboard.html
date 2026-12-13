@@ -14,6 +14,30 @@
   .seg button{border:0;background:#fff;color:var(--navy);font:inherit;font-size:12.5px;font-weight:700;padding:9px 16px;cursor:pointer}
   .seg button[aria-pressed="true"]{background:var(--navy);color:#fff}
   .nota{font-size:12px;color:var(--muted);line-height:1.5}
+  .aviso{border:1px solid #f0d9a8;background:#fff8e6;color:#7a4a00;border-radius:10px;padding:10px 14px;font-size:12.5px;line-height:1.5;margin-top:12px}
+  .aviso.info{border-color:#bfd3e5;background:#f3f8fd;color:#17365d}
+  .ferias-quadro{margin-top:14px;border:1px solid #cfe5e2;background:#f4fbfa}
+  .ferias-quadro .mini{margin-top:8px}
+  .ferias-quadro .titulo{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;font-size:12px;font-weight:800;color:#0f766e}
+  .ferias-quadro .titulo .nota{font-weight:600}
+  /* modal de férias */
+  .md-fundo{position:fixed;inset:0;background:rgba(15,23,42,.38);z-index:200;display:flex;align-items:flex-start;justify-content:center;padding:4vh 12px;overflow-y:auto}
+  .md{background:#fff;border-radius:14px;box-shadow:0 18px 48px rgba(15,23,42,.3);width:560px;max-width:100%;padding:20px 22px}
+  .md h2{margin:0 0 4px;font-size:16px;color:var(--navy)}
+  .md .md-sub{font-size:12px;color:var(--muted);margin-bottom:14px;line-height:1.5}
+  .md .grade{display:grid;grid-template-columns:1fr 1fr;gap:10px 12px}
+  .md .grade .full{grid-column:1/-1}
+  .md .calc{font-size:12.5px;color:#0f766e;background:#f4fbfa;border:1px solid #cfe5e2;border-radius:8px;padding:8px 10px;min-height:20px}
+  .md .md-erro{color:var(--danger);font-size:12.5px;font-weight:700;margin-top:8px;min-height:18px}
+  .md .md-acoes{display:flex;gap:8px;justify-content:flex-end;margin-top:12px;flex-wrap:wrap}
+  .md .lista{margin-top:16px;border-top:1px solid var(--border);padding-top:12px}
+  .md .lista h3{margin:0 0 8px;font-size:12px;color:var(--muted);text-transform:none}
+  .md .item{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid #eef1f5;font-size:12.5px}
+  .md .item .d{min-width:0}.md .item .d b{color:var(--navy)}.md .item .d span{display:block;color:var(--muted);font-size:11.5px;overflow-wrap:anywhere}
+  .md .item .b{display:flex;gap:6px;flex-shrink:0}
+  .md .btn-mini{border:1px solid var(--border);background:#fff;color:var(--navy);border-radius:7px;padding:5px 9px;font:inherit;font-size:11.5px;font-weight:700;cursor:pointer}
+  .md .btn-mini.perigo{color:var(--danger)}
+  @media(max-width:520px){.md .grade{grid-template-columns:1fr}.md{padding:16px}}
 
   .kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-top:14px}
   .kpi{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow);padding:14px 16px;min-width:0}
@@ -98,6 +122,7 @@
   table.rt td.n,table.rt th.n{text-align:right} table.rt tfoot td{font-weight:800;border-top:.4mm solid #d9e2ec;border-bottom:0}
   .rel-banco{display:grid;grid-template-columns:repeat(3,1fr);gap:2mm;margin-top:auto;padding-top:1.2mm}
   .rel-banco div{background:#f8fafc;border:.3mm solid #d9e2ec;border-radius:1.6mm;padding:.7mm 2mm} .rel-banco b{display:block;font-size:10pt;line-height:1.15;color:#17365d} .rel-banco span{font-size:6.4pt;text-transform:uppercase;font-weight:800;color:#64748b}
+  .rel-ferias{border:.3mm solid #b9dcd8;background:#f1faf9;color:#0f4f49;border-radius:1.4mm;padding:1.2mm 2.4mm;font-size:7.6pt;line-height:1.3;flex:0 0 auto}
   .rel-foot{flex:0 0 5mm;display:flex;justify-content:space-between;gap:4mm;font-size:6.8pt;color:#64748b;border-top:.3mm solid #d9e2ec;padding-top:1mm;white-space:nowrap}
   .rel .legenda{font-size:7pt;margin-bottom:.6mm;gap:3mm} .rel .legenda i{width:2.2mm;height:2.2mm}
 
@@ -122,6 +147,7 @@
     </div>
     <div class="header-actions">
       <a class="btn btn-ghost" href="painel.html">‹ Minhas Assessorias</a>
+      <button class="btn btn-ghost" id="btn-ferias" type="button" disabled>🏖️ Registrar férias</button>
       <button class="btn btn-ghost" id="btn-rel-mensal" type="button" disabled>🖨 Relatório mensal</button>
       <button class="btn btn-ghost" id="btn-rel-anual" type="button" disabled>🖨 Relatório anual</button>
       <button class="btn btn-ghost" id="btn-logout" type="button">Sair</button>
@@ -129,6 +155,7 @@
   </header>
 
   <div id="erro" class="error-box hidden"></div>
+  <div id="aviso-ferias" class="aviso hidden" role="status"></div>
 
   <div class="card" id="filtros-card">
     <div class="filtros">
@@ -146,6 +173,8 @@
 
   <div id="conteudo" class="hidden">
     <div class="kpis" id="kpis"></div>
+    <div id="aviso-incons" class="aviso hidden" role="status"></div>
+    <div id="quadro-ferias" class="card ferias-quadro hidden"></div>
 
     <div class="card">
       <div class="card-title"><span id="t-anual">Evolução anual</span></div>
@@ -191,14 +220,14 @@
     <details class="card como">
       <summary>Como os números são calculados</summary>
       <ul>
-        <li><b>Capacidade:</b> 144h por mês = 100%. <b>Meta:</b> 80% = 115,2h por mês. Ocupação = horas de atendimento ÷ capacidade (não é limitada a 100%).</li>
+        <li><b>Capacidade:</b> 144h por mês = 100%. <b>Meta:</b> 80% = 115,2h por mês. Ocupação = horas de atendimento ÷ capacidade (não é limitada a 100%). <b>Férias</b> não são horas trabalhadas: só reduzem a capacidade do mês, proporcionalmente aos dias úteis (segunda a sexta): capacidade ajustada = 144h × (dias úteis disponíveis ÷ dias úteis do mês). Feriados não são considerados.</li>
         <li><b>Deslocamento e compensação nunca entram na ocupação.</b> Só horas de atendimento apontadas.</li>
         <li><b>Realizado × planejado:</b> o realizado prevalece. Numa assessoria, a entrada planejada de uma data que já tem visita registrada não é somada de novo. Planejado futuro = data de hoje em diante e ainda sem registro; planejado em data passada sem registro aparece como "atrasado" e <b>não</b> entra nas horas comprometidas.</li>
         <li><b>Vários atendimentos no mesmo dia somam</b> (ex.: treinamento 4h + B+P 4h = 8h) e cada um mantém sua modalidade.</li>
         <li><b>Só as suas horas:</b> em assessorias com mais de um consultor vale a sua parte; em treinamentos, só as aulas em que você é o instrutor (horas operacionais, não a carga do curso).</li>
         <li><b>Modalidades:</b> B+P, MOVER, Diagnósticos (consolidado = realizado, ativo = planejado) e Treinamentos. Prospecção não entra.</li>
         <li><b>Banco de horas:</b> segue o modelo atual do sistema — gerado = deslocamento realizado das visitas de assessoria; compensado = compensações lançadas (8h por dia, padrão). Treinamentos não geram banco. Nada é zerado nem transportado na virada do mês: a pendência de cada mês fica registrada.</li>
-        <li><b>Anual:</b> a "ocupação anual" usa a capacidade do ano todo (12 × 144h). O desempenho frente à meta só é medido nos meses encerrados; o mês em curso e os futuros aparecem como previsão.</li>
+        <li><b>Anual:</b> a "ocupação anual" usa a capacidade do ano todo (12 × 144h, menos as férias cadastradas). O desempenho frente à meta só é medido nos meses encerrados; o mês em curso e os futuros aparecem como previsão.</li>
       </ul>
     </details>
   </div>
@@ -214,6 +243,7 @@
   import { MONTH_NAMES, todayISO, fmtDateBR } from './js/calendar-utils.js';
   import * as D from './js/meu-dashboard.js';
   import { barrasEmpilhadasSVG, barrasHorizontaisHTML, COR, esc } from './js/dash-charts.js';
+  import { showActionPanel } from './js/action-panel.js';
 
   const $ = (id) => document.getElementById(id);
   const MES_CURTO = ['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'];
@@ -221,7 +251,7 @@
   const fmtH = D.fmtH, fmtPct = D.fmtPct;
   const dec = (n) => (Math.round(n * 10) / 10).toLocaleString('pt-BR', { maximumFractionDigits: 1 });
 
-  let session = null, nomeConsultor = '', atend = [], compensacoes = [];
+  let session = null, nomeConsultor = '', atend = [], compensacoes = [], ferias = [], feriasErro = null;
   let hoje = todayISO();
   let ano = Number(hoje.slice(0, 4)), mes = Number(hoje.slice(5, 7)), visao = 'mensal';
 
@@ -255,16 +285,30 @@
       treinamentos = r.data || [];
     }
     compensacoes = comp.data || [];
+    await carregarFerias();
     atend = D.montarAtendimentos({ userId: uid, assessorias: [...(own.data || []), ...vinculadas], diagnosticos: diag.data || [], aulas, treinamentos, hoje });
+  }
+
+  // Férias ficam fora do Promise.all: se a tabela não responder, o dashboard continua
+  // (capacidade cheia) e avisa — nunca derruba os indicadores.
+  async function carregarFerias() {
+    const r = await sb.from('indisponibilidades').select('*').eq('usuario_id', session.user.id).eq('tipo', 'FERIAS').order('data_inicio');
+    feriasErro = r.error ? r.error.message : null;
+    ferias = r.error ? [] : (r.data || []);
+    const av = $('aviso-ferias');
+    av.textContent = feriasErro ? 'Não foi possível carregar suas férias. Os indicadores abaixo usam a capacidade cheia (144h/mês), sem desconto de férias.' : '';
+    av.classList.toggle('hidden', !feriasErro);
+    $('btn-ferias').disabled = !!feriasErro;
   }
 
   // ---------- período selecionado ----------
   function periodo() {
-    if (visao === 'anual') return { ini: `${ano}-01-01`, fim: `${ano}-12-31`, cap: D.CAPACIDADE_MENSAL * 12, r: D.resumoAno(atend, ano, hoje).total };
-    return { ini: D.inicioDoMes(ano, mes), fim: D.fimDoMes(ano, mes), cap: D.CAPACIDADE_MENSAL, r: D.resumoMes(atend, ano, mes, hoje) };
+    if (visao === 'anual') return { ini: `${ano}-01-01`, fim: `${ano}-12-31`, r: D.resumoAno(atend, ano, hoje, ferias).total };
+    return { ini: D.inicioDoMes(ano, mes), fim: D.fimDoMes(ano, mes), r: D.resumoMes(atend, ano, mes, hoje, ferias) };
   }
 
   function kpiMedidor(r) {
+    if (r.ocupRealizada == null) return '';
     const max = Math.max(100, Math.ceil(r.ocupComprometida / 10) * 10);
     const pos = (v) => Math.min(100, v / max * 100).toFixed(2);
     return `<div class="medidor" role="img" aria-label="Ocupação ${fmtPct(r.ocupRealizada)} de uma meta de 80%">
@@ -276,46 +320,158 @@
 
   function renderKpis(p) {
     const r = p.r, anual = visao === 'anual';
-    const dentro = r.realizado >= r.meta;
+    const dentro = r.atingiuMeta === true, sem = r.semCapacidade, aj = r.comFerias ? ' ajustada' : '';
     const bancoMes = D.bancoMensal(atend, compensacoes, ano, hoje);
     const pend = anual ? bancoMes.pendente : bancoMes.meses[mes - 1].pendente;
     const gerado = anual ? bancoMes.gerado : bancoMes.meses[mes - 1].gerado;
     const comp = anual ? bancoMes.compensado : bancoMes.meses[mes - 1].compensado;
     const acum = D.bancoAcumulado(atend, compensacoes);
+    renderFerias(r, anual);
     $('kpis').innerHTML = `
-      <div class="kpi destaque ${dentro ? 'acima' : 'abaixo'}"><div class="kpi-rot">Ocupação realizada</div>
+      <div class="kpi destaque ${sem ? '' : (dentro ? 'acima' : 'abaixo')}"><div class="kpi-rot">Ocupação realizada</div>
         <div class="kpi-val">${fmtPct(r.ocupRealizada)}</div>
-        <div class="kpi-sub">${fmtH(r.realizado)} de ${fmtH(r.capacidade)} · ${dentro ? 'meta de 80% atingida' : `faltam ${fmtH(r.restanteMeta)} para a meta`}</div>${kpiMedidor(r)}</div>
+        <div class="kpi-sub">${sem ? 'N/A — Sem capacidade disponível.' : `${fmtH(r.realizado)} de ${fmtH(r.capacidade)}${aj} · ${dentro ? 'meta de 80% atingida' : `faltam ${fmtH(r.restanteMeta)} para a meta`}`}</div>${kpiMedidor(r)}</div>
       <div class="kpi destaque plan"><div class="kpi-rot">Ocupação comprometida</div>
         <div class="kpi-val">${fmtPct(r.ocupComprometida)}</div>
-        <div class="kpi-sub">Realizado + planejado futuro = ${fmtH(r.comprometido)}</div></div>
-      <div class="kpi"><div class="kpi-rot">Meta da unidade</div><div class="kpi-val">80%</div><div class="kpi-sub">${fmtH(r.meta)} ${anual ? 'no ano' : 'no mês'} (capacidade ${fmtH(r.capacidade)})</div></div>
+        <div class="kpi-sub">${sem ? 'N/A — Sem capacidade disponível.' : `Realizado + planejado futuro = ${fmtH(r.comprometido)}`}</div></div>
+      <div class="kpi"><div class="kpi-rot">${r.comFerias ? 'Capacidade' : 'Meta da unidade'}</div><div class="kpi-val">${r.comFerias ? fmtH(r.capacidade) : '80%'}</div><div class="kpi-sub">${r.comFerias
+        ? `ajustada por ${r.diasUteisFerias} dia(s) útil(eis) de férias (original ${fmtH(r.capacidadeOriginal)}) · meta de 80%: ${fmtH(r.meta)}`
+        : `${fmtH(r.meta)} ${anual ? 'no ano' : 'no mês'} (capacidade ${fmtH(r.capacidade)})`}</div></div>
       <div class="kpi real"><div class="kpi-rot">Horas realizadas</div><div class="kpi-val">${fmtH(r.realizado)}</div><div class="kpi-sub">${r.nRealizados} atendimento(s) registrado(s)</div></div>
       <div class="kpi plan"><div class="kpi-rot">Horas planejadas futuras</div><div class="kpi-val">${fmtH(r.planejado)}</div>
         <div class="kpi-sub">${r.atrasado > 0 ? `+ ${fmtH(r.atrasado)} planejadas em datas passadas sem registro (não somadas)` : 'ainda não realizadas'}</div></div>
       <div class="kpi"><div class="kpi-rot">Horas restantes p/ a meta</div><div class="kpi-val">${fmtH(r.restanteMeta)}</div>
-        <div class="kpi-sub">${r.restanteMeta === 0 ? 'meta já atingida' : (r.restanteMetaComprometido === 0 ? 'o planejado já cobre a meta' : `mesmo com o planejado, faltam ${fmtH(r.restanteMetaComprometido)}`)}</div></div>
+        <div class="kpi-sub">${sem ? 'sem meta no período (sem capacidade)' : r.restanteMeta === 0 ? 'meta já atingida' : (r.restanteMetaComprometido === 0 ? 'o planejado já cobre a meta' : `mesmo com o planejado, faltam ${fmtH(r.restanteMetaComprometido)}`)}</div></div>
       <div class="kpi"><div class="kpi-rot">Deslocamento</div><div class="kpi-val">${fmtH(r.deslocRealizado)}</div><div class="kpi-sub">${r.deslocPlanejado > 0 ? `+ ${fmtH(r.deslocPlanejado)} planejadas · ` : ''}fora da ocupação</div></div>
       <div class="kpi ${pend > 0 ? 'alerta' : ''}"><div class="kpi-rot">Banco de horas pendente</div><div class="kpi-val">${fmtH(pend)}</div>
         <div class="kpi-sub">${anual ? 'no ano' : 'no mês'}: ${fmtH(gerado)} geradas · ${fmtH(comp)} compensadas · acumulado ${fmtH(acum.saldo)}</div></div>`;
   }
 
+  // ---------- férias: quadro, aviso de inconsistência e modal ----------
+  const brData = (iso) => iso.split('-').reverse().join('/');
+  const nUteis = (n) => (n === 1 ? '1 dia útil' : `${n} dias úteis`);
+  function renderFerias(r, anual) {
+    const q = $('quadro-ferias'), prox = D.proximasFerias(ferias, hoje);
+    const mostra = !feriasErro && (r.comFerias || prox);
+    q.classList.toggle('hidden', !mostra);
+    if (mostra) {
+      q.innerHTML = `<div class="titulo"><span>🏖️ Férias no período</span><span class="nota">${prox ? `Próximo período cadastrado: <b>${brData(prox.data_inicio)} a ${brData(prox.data_fim)}</b>` : 'Nenhum período futuro cadastrado'}</span></div>
+        <div class="mini"><div><b>${r.diasUteisFerias || 0}</b><span>Dias úteis de férias</span></div><div><b>${fmtH(r.capacidadeDescontada || 0)}</b><span>Capacidade descontada</span></div>
+          <div><b>${fmtH(r.capacidade)}</b><span>Capacidade ajustada</span></div><div><b>${fmtH(r.meta)}</b><span>Meta ajustada (80%)</span></div></div>
+        <div class="nota" style="margin-top:6px">Férias não são horas trabalhadas: só reduzem a capacidade (proporcional aos dias úteis, segunda a sexta; feriados não considerados).</div>`;
+    }
+    // Inconsistência: atendimento em dia de férias (nada é bloqueado ou apagado) ou mês sem capacidade com horas.
+    const ini = anual ? `${ano}-01-01` : D.inicioDoMes(ano, mes), fim = anual ? `${ano}-12-31` : D.fimDoMes(ano, mes);
+    const conf = feriasErro ? [] : D.atendimentosEmFerias(atend, ferias).filter(a => a.dataISO >= ini && a.dataISO <= fim);
+    const av = $('aviso-incons');
+    av.classList.toggle('hidden', !conf.length);
+    if (conf.length) {
+      const dias = [...new Set(conf.map(a => a.dataISO))].sort();
+      av.innerHTML = `<b>Atenção:</b> há ${conf.length} atendimento(s) em ${dias.length} dia(s) cadastrado(s) como férias (${dias.slice(0, 4).map(brData).join(', ')}${dias.length > 4 ? '…' : ''}). Os atendimentos foram mantidos e continuam somados; confira se as férias ou os registros estão corretos.`
+        + (r.semCapacidade ? ' <b>O período está sem capacidade disponível, por isso a ocupação aparece como N/A.</b>' : '');
+    }
+  }
+
+  let editandoId = null;
+  function fecharModal() { const m = $('md-ferias'); if (m) m.remove(); document.removeEventListener('keydown', escModal); $('btn-ferias').focus(); }
+  const escModal = (e) => { if (e.key === 'Escape') fecharModal(); };
+  function listaFerias() {
+    return ferias.length ? ferias.map(f => {
+      const u = D.diasUteisNoIntervalo(f.data_inicio, f.data_fim), c = D.diasCorridosNoIntervalo(f.data_inicio, f.data_fim);
+      return `<div class="item"><div class="d"><b>${brData(f.data_inicio)} a ${brData(f.data_fim)}</b><span>${c} dia(s) corrido(s) · ${nUteis(u)}${f.observacao ? ' · ' + esc(f.observacao) : ''}</span></div>
+        <div class="b"><button type="button" class="btn-mini" data-ed="${esc(f.id)}">Editar</button><button type="button" class="btn-mini perigo" data-ex="${esc(f.id)}">Excluir</button></div></div>`;
+    }).join('') : '<div class="nota">Nenhum período cadastrado.</div>';
+  }
+  function abrirModalFerias() {
+    document.querySelector('#md-ferias')?.remove();
+    editandoId = null;
+    const fundo = document.createElement('div');
+    fundo.className = 'md-fundo'; fundo.id = 'md-ferias';
+    fundo.innerHTML = `<div class="md" role="dialog" aria-modal="true" aria-labelledby="md-tit">
+      <h2 id="md-tit">🏖️ Registrar férias</h2>
+      <div class="md-sub">Férias não são horas trabalhadas: reduzem a capacidade do mês (144h) proporcionalmente aos dias úteis (segunda a sexta). Feriados não são considerados. Atendimentos, deslocamentos e compensações não são alterados.</div>
+      <div class="grade">
+        <div class="field"><label for="fe-ini">Data inicial</label><input type="date" id="fe-ini"></div>
+        <div class="field"><label for="fe-fim">Data final (inclusive)</label><input type="date" id="fe-fim"></div>
+        <div class="full calc" id="fe-calc" aria-live="polite">Informe as datas para ver os dias.</div>
+        <div class="field full"><label for="fe-obs">Observação (opcional)</label><input type="text" id="fe-obs" maxlength="500" placeholder="Ex.: férias regulamentares"></div>
+      </div>
+      <div class="md-erro" id="fe-erro" role="alert"></div>
+      <div class="md-acoes"><button type="button" class="btn btn-ghost" id="fe-cancel-ed" hidden>Cancelar edição</button><button type="button" class="btn btn-ghost" id="fe-fechar">Fechar</button><button type="button" class="btn btn-primary" id="fe-salvar">Salvar período</button></div>
+      <div class="lista"><h3>Períodos cadastrados</h3><div id="fe-lista"></div></div></div>`;
+    document.body.appendChild(fundo);
+    document.addEventListener('keydown', escModal);
+    fundo.addEventListener('mousedown', (e) => { if (e.target === fundo) fecharModal(); });
+    const ini = $('fe-ini'), fim = $('fe-fim'), calc = $('fe-calc'), erro = $('fe-erro');
+    const dados = () => ({ data_inicio: ini.value, data_fim: fim.value });
+    function atualizar() {
+      const d = dados();
+      if (d.data_inicio && d.data_fim && d.data_fim >= d.data_inicio) {
+        calc.textContent = `${D.diasCorridosNoIntervalo(d.data_inicio, d.data_fim)} dia(s) corrido(s) · ${nUteis(D.diasUteisNoIntervalo(d.data_inicio, d.data_fim))} (segunda a sexta)`;
+      } else calc.textContent = d.data_inicio && d.data_fim ? 'A data final não pode ser anterior à inicial.' : 'Informe as datas para ver os dias.';
+    }
+    ini.addEventListener('input', atualizar); fim.addEventListener('input', atualizar);
+    const desenharLista = () => {
+      $('fe-lista').innerHTML = listaFerias();
+      $('fe-lista').querySelectorAll('[data-ed]').forEach(b => b.addEventListener('click', () => {
+        const f = ferias.find(x => x.id === b.dataset.ed); if (!f) return;
+        editandoId = f.id; ini.value = f.data_inicio; fim.value = f.data_fim; $('fe-obs').value = f.observacao || '';
+        $('md-tit').textContent = '🏖️ Editar férias'; $('fe-salvar').textContent = 'Salvar alterações'; $('fe-cancel-ed').hidden = false; erro.textContent = ''; atualizar(); ini.focus();
+      }));
+      $('fe-lista').querySelectorAll('[data-ex]').forEach(b => b.addEventListener('click', () => excluirFerias(b.dataset.ex)));
+    };
+    function sairEdicao() { editandoId = null; ini.value = ''; fim.value = ''; $('fe-obs').value = ''; $('md-tit').textContent = '🏖️ Registrar férias'; $('fe-salvar').textContent = 'Salvar período'; $('fe-cancel-ed').hidden = true; erro.textContent = ''; atualizar(); }
+    $('fe-cancel-ed').addEventListener('click', sairEdicao);
+    $('fe-fechar').addEventListener('click', fecharModal);
+    $('fe-salvar').addEventListener('click', async () => {
+      erro.textContent = '';
+      const d = dados(), msg = D.validarPeriodoFerias(d, ferias, editandoId);
+      if (msg) { erro.textContent = msg; return; }
+      const obs = $('fe-obs').value.trim() || null;
+      $('fe-salvar').disabled = true;
+      try {
+        const r = editandoId
+          ? await sb.from('indisponibilidades').update({ data_inicio: d.data_inicio, data_fim: d.data_fim, observacao: obs }).eq('id', editandoId).eq('usuario_id', session.user.id)
+          : await sb.from('indisponibilidades').insert({ usuario_id: session.user.id, tipo: 'FERIAS', data_inicio: d.data_inicio, data_fim: d.data_fim, observacao: obs });
+        if (r.error) { erro.textContent = 'Não foi possível salvar: ' + r.error.message; return; }
+        await carregarFerias(); sairEdicao(); desenharLista(); render();
+      } catch (e) { erro.textContent = 'Não foi possível salvar: ' + e.message; }
+      finally { $('fe-salvar').disabled = false; }
+    });
+    async function excluirFerias(id) {
+      const f = ferias.find(x => x.id === id); if (!f) return;
+      const res = await showActionPanel({ title: 'Excluir período de férias?',
+        subtitle: `${brData(f.data_inicio)} a ${brData(f.data_fim)}\nSó o período de férias é removido; atendimentos, deslocamentos e compensações não são afetados. A capacidade dos meses atingidos volta ao valor cheio.`,
+        actions: [{ label: 'Excluir período', style: 'danger', value: 'excluir' }, { label: 'Cancelar', style: 'ghost', value: 'cancelar' }] });
+      if (!res || res.action !== 'excluir') return;
+      const r = await sb.from('indisponibilidades').delete().eq('id', id).eq('usuario_id', session.user.id);
+      if (r.error) { erro.textContent = 'Não foi possível excluir: ' + r.error.message; return; }
+      if (editandoId === id) sairEdicao();
+      await carregarFerias(); desenharLista(); render();
+    }
+    desenharLista(); ini.focus();
+  }
+
   function itensAnuais() {
-    const a = D.resumoAno(atend, ano, hoje);
+    const a = D.resumoAno(atend, ano, hoje, ferias);
     return { a, itens: a.meses.map(m => {
       const futuro = m.status === 'futuro';
       const pct = futuro ? m.ocupComprometida : m.ocupRealizada;
       return { rotulo: MES_CURTO[m.mes - 1], realizado: m.realizado, planejado: m.planejado, tom: m.status,
-        sub: `${Math.round(pct)}%`, subCor: m.status === 'encerrado' ? (m.atingiuMeta ? COR.realizado : COR.meta) : COR.muted };
+        cap: m.capacidade, meta: m.meta, marca: m.comFerias ? (m.semCapacidade ? 'férias' : `férias ${m.diasUteisFerias}d`) : null,
+        sub: pct == null ? 'N/A' : `${Math.round(pct)}%`, subCor: m.status === 'encerrado' && m.atingiuMeta != null ? (m.atingiuMeta ? COR.realizado : COR.meta) : COR.muted };
     }) };
   }
-  const REFS_ANUAL = [{ valor: D.CAPACIDADE_MENSAL, rotulo: '144h', cor: COR.capacidade }, { valor: D.META_MENSAL_HORAS, rotulo: '115,2h', cor: COR.meta }];
+  // capacidade (144h) e meta (115,2h) valem POR MÊS e mudam quando há férias.
+  const COR_CAPMETA = { cap: COR.capacidade, meta: COR.meta };
+  // Referência semanal cheia (36h/28,8h) só vale em mês sem férias; com férias é omitida (não existe regra semanal de desconto).
+  const REFS_SEMANA = (comFerias) => comFerias ? [] : [{ valor: 36, rotulo: '36h', cor: COR.capacidade }, { valor: 28.8, rotulo: '28,8h', cor: COR.meta }];
 
   function renderGraficos(p) {
     const { a, itens } = itensAnuais();
     $('t-anual').textContent = `Evolução anual — ${ano}`;
-    $('g-anual').innerHTML = barrasEmpilhadasSVG({ itens, refs: REFS_ANUAL, largura: 900, altura: 300, aria: `Horas por mês em ${ano}` })
-      + `<div class="nota" style="margin-top:8px"><b>${a.mesesNaMeta} de ${a.mesesEncerrados}</b> mês(es) encerrado(s) atingiram a meta de 80%`
+    $('g-anual').innerHTML = barrasEmpilhadasSVG({ itens, corCapMeta: COR_CAPMETA, largura: 900, altura: 300, aria: `Horas por mês em ${ano}` })
+      + `<div class="nota" style="margin-top:8px">Traço cinza = capacidade do mês · traço âmbar = meta de 80%${a.total.comFerias ? ' · <span style="color:' + COR.ferias + ';font-weight:700">férias</span> reduzem os dois no mês' : ''}.<br><b>${a.mesesNaMeta} de ${a.mesesAvaliados}</b> mês(es) encerrado(s) com capacidade atingiram a meta de 80%`
       + (a.ocupMesesEncerrados != null ? ` · ocupação nos meses encerrados: <b>${fmtPct(a.ocupMesesEncerrados)}</b>` : '') + '</div>';
 
     const sem = visao === 'mensal';
@@ -325,8 +481,9 @@
       const semanas = D.porSemana(atend, ano, mes);
       $('g-semanal').innerHTML = barrasEmpilhadasSVG({
         itens: semanas.map(s => ({ rotulo: `Sem ${s.n}`, sub: `${Number(s.inicio.slice(8))}–${Number(s.fim.slice(8))}`, realizado: s.realizado, planejado: s.planejado })),
-        refs: [{ valor: 36, rotulo: '36h', cor: COR.capacidade }, { valor: 28.8, rotulo: '28,8h', cor: COR.meta }],
-        largura: 900, altura: 280, aria: `Horas por semana em ${MONTH_NAMES[mes - 1]} de ${ano}` });
+        refs: REFS_SEMANA(D.capacidadeDoMes(ferias, ano, mes).diasUteisFerias > 0),
+        largura: 900, altura: 280, aria: `Horas por semana em ${MONTH_NAMES[mes - 1]} de ${ano}` })
+        + (D.capacidadeDoMes(ferias, ano, mes).diasUteisFerias > 0 ? '<div class="nota" style="margin-top:6px">Mês com férias: as linhas de referência semanal (36h e 28,8h) foram omitidas para não induzir a erro; a capacidade e a meta ajustadas do mês estão nos indicadores acima.</div>' : '');
     }
 
     const mods = D.porModalidade(atend, p.ini, p.fim);
@@ -413,59 +570,62 @@
       </tbody><tfoot><tr><td colspan="3">Total realizado</td><td class="n">${lista.reduce((s, x) => s + x.registros, 0)}</td><td class="n">${dec(lista.reduce((s, x) => s + x.horas, 0))}h</td></tr></tfoot></table>`;
   };
   const legendaRel = `<div class="legenda"><span><i style="background:#2e7d32"></i>Realizado</span><span><i style="background:#2f75b5"></i>Planejado futuro</span><span><i class="tr" style="border-color:#64748b"></i>Capacidade</span><span><i class="tr" style="border-color:#b45309"></i>Meta 80%</span></div>`;
+  const legendaRelSemRef = `<div class="legenda"><span><i style="background:#2e7d32"></i>Realizado</span><span><i style="background:#2f75b5"></i>Planejado futuro</span><span>Mês com férias: sem linhas semanais de referência</span></div>`;
 
   function relatorioMensal() {
     const ini = D.inicioDoMes(ano, mes), fim = D.fimDoMes(ano, mes), rotulo = `${MONTH_NAMES[mes - 1]}/${ano}`;
-    const r = D.resumoMes(atend, ano, mes, hoje), mods = D.porModalidade(atend, ini, fim);
+    const r = D.resumoMes(atend, ano, mes, hoje, ferias), mods = D.porModalidade(atend, ini, fim);
     const bm = D.bancoMensal(atend, compensacoes, ano, hoje).meses[mes - 1];
     const semanas = D.porSemana(atend, ano, mes), lista = D.resumoPorAtendimento(atend, ini, fim);
     const frases = D.resumoTextoMensal({ rotuloMes: rotulo.toLowerCase(), r, modalidades: mods, banco: bm });
     return `<div class="rel">${cabecalho('Relatório Mensal de Atividades', rotulo)}
       <div class="rel-kpis" style="grid-template-columns:1.25fr 1.25fr 1fr 1fr 1fr 1fr">
-        ${kpiRel('Ocupação realizada', fmtPct(r.ocupRealizada), `${dec(r.realizado)}h de ${dec(r.capacidade)}h`, 'dest ' + (r.atingiuMeta ? 'g' : 'a'))}
-        ${kpiRel('Ocupação comprometida', fmtPct(r.ocupComprometida), 'realizado + planejado', 'dest b')}
+        ${kpiRel('Ocupação realizada', fmtPct(r.ocupRealizada), r.semCapacidade ? 'Sem capacidade disponível' : `${dec(r.realizado)}h de ${dec(r.capacidade)}h`, 'dest ' + (r.atingiuMeta ? 'g' : 'a'))}
+        ${kpiRel('Ocupação comprometida', fmtPct(r.ocupComprometida), r.semCapacidade ? 'Sem capacidade disponível' : 'realizado + planejado', 'dest b')}
         ${kpiRel('Meta da unidade', '80%', `${dec(r.meta)}h no mês`)}
         ${kpiRel('Horas realizadas', dec(r.realizado) + 'h', `${r.nRealizados} atendimento(s)`, 'g')}
         ${kpiRel('Horas planejadas', dec(r.planejado) + 'h', 'futuras, não realizadas', 'b')}
         ${kpiRel('Deslocamento', dec(r.deslocRealizado) + 'h', 'fora da ocupação')}</div>
-      <div class="rel-row" style="grid-template-columns:1.25fr 1fr;flex:0 0 72mm">
-        <div class="rel-box"><h2>Ocupação semanal (horas)</h2>${legendaRel}<div class="graf">${barrasEmpilhadasSVG({
+      ${r.comFerias ? `<div class="rel-ferias"><b>Férias no mês:</b> capacidade original ${dec(r.capacidadeOriginal)}h · ${r.diasUteisFerias} de ${r.diasUteisMes} dias úteis em férias · ${dec(r.capacidadeDescontada)}h descontadas · <b>capacidade ajustada ${dec(r.capacidade)}h</b> · <b>meta ajustada ${dec(r.meta)}h</b> (80%)</div>` : ''}
+      <div class="rel-row" style="grid-template-columns:1.25fr 1fr;flex:0 0 ${r.comFerias ? 65 : 72}mm">
+        <div class="rel-box"><h2>Ocupação semanal (horas)</h2>${r.comFerias ? legendaRelSemRef : legendaRel}<div class="graf">${barrasEmpilhadasSVG({
           itens: semanas.map(s => ({ rotulo: `Sem ${s.n}`, sub: `${Number(s.inicio.slice(8))}–${Number(s.fim.slice(8))}`, realizado: s.realizado, planejado: s.planejado })),
-          refs: [{ valor: 36, rotulo: '36h', cor: COR.capacidade }, { valor: 28.8, rotulo: '28,8h', cor: COR.meta }], largura: 560, altura: 215, fonte: 11, aria: 'Ocupação semanal' })}</div></div>
+          refs: REFS_SEMANA(r.comFerias), largura: 560, altura: 215, fonte: 11, aria: 'Ocupação semanal' })}</div></div>
         <div class="rel-box"><h2>Distribuição por modalidade (horas realizadas)</h2><div class="graf" style="align-items:flex-start;padding-top:2mm">${
           barrasHorizontaisHTML({ aria: 'Horas por modalidade', itens: mods.map(m => ({ rotulo: m.rotulo, horas: m.horas, pct: m.pct, extra: `${m.atendimentos} atendimento(s)` + (m.planejadas > 0 ? ` · ${dec(m.planejadas)}h planejadas` : '') })) })}</div></div></div>
       <div class="rel-row" style="grid-template-columns:1fr 1.15fr;flex:1 1 auto">
         <div class="rel-box"><h2>Resumo do período</h2><ul>${frases.map(f => `<li>${esc(f)}</li>`).join('')}</ul>
           <div class="rel-banco"><div><b>${dec(bm.gerado)}h</b><span>Geradas</span></div><div><b>${dec(bm.compensado)}h</b><span>Compensadas</span></div><div><b${bm.pendente > 0 ? ' style="color:#b42318"' : ''}>${dec(bm.saldo)}h</b><span>Saldo do mês</span></div></div></div>
         <div class="rel-box"><h2>Atendimentos realizados no mês</h2>${tabelaAtend(lista, 7)}</div></div>
-      <div class="rel-foot"><span>Emitido em ${emissao()}</span><span>Período de referência: ${fmtDateBR(ini)} a ${fmtDateBR(fim)}</span><span>Capacidade 144h/mês · meta 80% (115,2h) · deslocamento e compensação não compõem a ocupação</span></div></div>`;
+      <div class="rel-foot"><span>Emitido em ${emissao()}</span><span>Período de referência: ${fmtDateBR(ini)} a ${fmtDateBR(fim)}</span><span>${r.comFerias ? `Capacidade ajustada por férias (${dec(r.capacidade)}h) · meta 80% (${dec(r.meta)}h)` : 'Capacidade 144h/mês · meta 80% (115,2h)'} · deslocamento e compensação não compõem a ocupação</span></div></div>`;
   }
 
   function relatorioAnual() {
-    const a = D.resumoAno(atend, ano, hoje), t = a.total, mods = D.porModalidade(atend, `${ano}-01-01`, `${ano}-12-31`);
+    const a = D.resumoAno(atend, ano, hoje, ferias), t = a.total, mods = D.porModalidade(atend, `${ano}-01-01`, `${ano}-12-31`);
     const bn = D.bancoMensal(atend, compensacoes, ano, hoje), lista = D.resumoPorAtendimento(atend, `${ano}-01-01`, `${ano}-12-31`);
     const frases = D.resumoTextoAnual({ ano, a, modalidades: mods, banco: bn });
     const { itens } = itensAnuais();
     return `<div class="rel">${cabecalho('Relatório Anual de Atividades', String(ano))}
       <div class="rel-kpis" style="grid-template-columns:repeat(7,1fr)">
-        ${kpiRel('Capacidade anual', dec(t.capacidade) + 'h', '12 × 144h')}
-        ${kpiRel('Meta anual (80%)', dec(t.meta) + 'h', '12 × 115,2h', 'a')}
+        ${kpiRel(t.comFerias ? 'Capacidade ajustada' : 'Capacidade anual', dec(t.capacidade) + 'h', t.comFerias ? `original ${dec(t.capacidadeOriginal)}h − ${dec(t.capacidadeDescontada)}h (férias)` : '12 × 144h')}
+        ${kpiRel('Meta anual (80%)', dec(t.meta) + 'h', t.comFerias ? '80% da capacidade ajustada' : '12 × 115,2h', 'a')}
         ${kpiRel('Horas realizadas', dec(t.realizado) + 'h', `${t.nRealizados} atendimento(s)`, 'g')}
         ${kpiRel('Ocupação anual', fmtPct(t.ocupRealizada), a.ocupMesesEncerrados != null ? `meses encerrados: ${fmtPct(a.ocupMesesEncerrados)}` : 'sem mês encerrado', 'dest ' + (t.atingiuMeta ? 'g' : ''))}
         ${kpiRel('Horas planejadas', dec(t.planejado) + 'h', `comprometida ${fmtPct(t.ocupComprometida)}`, 'b')}
         ${kpiRel('Deslocamento anual', dec(t.deslocRealizado) + 'h', 'fora da ocupação')}
         ${kpiRel('Banco de horas', dec(bn.pendente) + 'h', `${dec(bn.gerado)}h ger. · ${dec(bn.compensado)}h comp.`, bn.pendente > 0 ? 'a' : '')}</div>
-      <div class="rel-row" style="grid-template-columns:1.7fr 1fr;flex:0 0 66mm">
-        <div class="rel-box"><h2>Evolução de janeiro a dezembro (horas)</h2>${legendaRel}<div class="graf">${barrasEmpilhadasSVG({ itens, refs: REFS_ANUAL, largura: 700, altura: 230, fonte: 11, aria: 'Evolução anual' })}</div></div>
+      ${t.comFerias ? `<div class="rel-ferias"><b>Férias no ano:</b> ${t.diasUteisFerias} dias úteis · ${dec(t.capacidadeDescontada)}h descontadas · a ocupação anual considera a <b>capacidade após férias</b> (${dec(t.capacidade)}h, de ${dec(t.capacidadeOriginal)}h originais)</div>` : ''}
+      <div class="rel-row" style="grid-template-columns:1.7fr 1fr;flex:0 0 ${t.comFerias ? 59 : 66}mm">
+        <div class="rel-box"><h2>Evolução de janeiro a dezembro (horas${t.comFerias ? '; capacidade e meta ajustadas por mês' : ''})</h2>${legendaRel}<div class="graf">${barrasEmpilhadasSVG({ itens, corCapMeta: COR_CAPMETA, largura: 700, altura: t.comFerias ? 205 : 230, fonte: 11, aria: 'Evolução anual' })}</div></div>
         <div class="rel-box"><h2>Horas por modalidade (realizadas)</h2>${barrasHorizontaisHTML({ aria: 'Horas por modalidade', itens: mods.map(m => ({ rotulo: m.rotulo, horas: m.horas, pct: m.pct, extra: `${m.atendimentos} atendimento(s)` })) })}
-          <div style="margin-top:auto;border-top:.3mm solid #d9e2ec;padding-top:1.6mm"><b style="font-size:13pt;color:#17365d">${a.mesesNaMeta} de ${a.mesesEncerrados}</b> <span style="font-size:7.6pt;color:#64748b">meses encerrados atingiram a meta de 80%</span></div></div></div>
+          <div style="margin-top:auto;border-top:.3mm solid #d9e2ec;padding-top:1.6mm"><b style="font-size:13pt;color:#17365d">${a.mesesNaMeta} de ${a.mesesAvaliados}</b> <span style="font-size:7.6pt;color:#64748b">meses encerrados atingiram a meta de 80%</span></div></div></div>
       <div class="rel-row" style="grid-template-columns:1fr 1fr 1.05fr;flex:1 1 auto">
         <div class="rel-box"><h2>Resumo do ano</h2><ul>${frases.map(f => `<li>${esc(f)}</li>`).join('')}</ul></div>
         <div class="rel-box"><h2>Banco de horas por mês</h2><table class="rt compacta"><colgroup><col style="width:28%"><col style="width:24%"><col style="width:24%"><col style="width:24%"></colgroup><thead><tr><th>Mês</th><th class="n">Ger.</th><th class="n">Comp.</th><th class="n">Saldo</th></tr></thead><tbody>
           ${bn.meses.map(m => `<tr><td>${MES_CURTO[m.mes - 1]}${m.status === 'futuro' ? ' ·' : ''}</td><td class="n">${dec(m.gerado)}</td><td class="n">${dec(m.compensado)}</td><td class="n"${m.pendenciaEmMesEncerrado ? ' style="color:#b42318;font-weight:800"' : ''}>${dec(m.saldo)}</td></tr>`).join('')}
           </tbody></table></div>
         <div class="rel-box"><h2>Principais atendimentos do ano</h2>${tabelaAtend(lista, 5)}</div></div>
-      <div class="rel-foot"><span>Emitido em ${emissao()}</span><span>Período de referência: ${fmtDateBR(`${ano}-01-01`)} a ${fmtDateBR(`${ano}-12-31`)}</span><span>Meses em curso/futuros são previsão · deslocamento e compensação não compõem a ocupação</span></div></div>`;
+      <div class="rel-foot"><span>Emitido em ${emissao()}</span><span>Período de referência: ${fmtDateBR(`${ano}-01-01`)} a ${fmtDateBR(`${ano}-12-31`)}</span><span>${t.comFerias ? 'Capacidade após férias · ' : ''}Meses em curso/futuros são previsão · deslocamento e compensação não compõem a ocupação</span></div></div>`;
   }
 
   function prepararRelatorio(tipo) { $('relatorio').innerHTML = tipo === 'anual' ? relatorioAnual() : relatorioMensal(); }
@@ -494,6 +654,7 @@
   $('v-anual').addEventListener('click', () => { visao = 'anual'; render(); });
   ['h-mod', 'h-est'].forEach(id => $(id).addEventListener('change', () => renderHistorico(periodo())));
   $('h-busca').addEventListener('input', () => renderHistorico(periodo()));
+  $('btn-ferias').addEventListener('click', abrirModalFerias);
   $('btn-rel-mensal').addEventListener('click', () => imprimir('mensal'));
   $('btn-rel-anual').addEventListener('click', () => imprimir('anual'));
   $('f-unidade').addEventListener('input', () => { try { localStorage.setItem('meuDashboardUnidade', $('f-unidade').value); } catch (e) {} });
@@ -514,7 +675,7 @@
     if (q.get('visao') === 'anual') visao = 'anual';
     montarFiltros();
     $('conteudo').classList.remove('hidden');
-    $('btn-rel-mensal').disabled = false; $('btn-rel-anual').disabled = false;
+    $('btn-ferias').disabled = !!feriasErro; $('btn-rel-mensal').disabled = false; $('btn-rel-anual').disabled = false;
     render();
     const rel = q.get('relatorio'); // pré-visualização na tela (e base do teste de PDF)
     if (rel === 'mensal' || rel === 'anual') { prepararRelatorio(rel); document.body.classList.add('previa-relatorio'); }
