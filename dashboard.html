@@ -342,21 +342,23 @@ h1{margin:0;font-size:22px;font-weight:800}
 .plan-composer{border:1px solid var(--border);border-radius:12px;padding:14px;margin-bottom:14px;background:#f4f8fc}
 .plan-blocos{display:flex;flex-wrap:wrap;gap:12px;margin-bottom:12px}
 .plan-bloco{flex:1 1 280px;min-width:0;background:#fff;border:1px solid var(--border);border-radius:10px;padding:12px 14px}
-.plan-bloco-config{flex:1 1 240px}
-.plan-bloco-equipe{flex:1.6 1 360px}
 /* Gerador automático: critérios (mais campos) à esquerda, consultores da
    geração (compacto) à direita — mesmo padrão box-in-box do composer. Sem
    equipe vinculada a 2ª seção fica oculta e a 1ª ocupa a linha toda sozinha
    (flex-grow cuida disso, sem precisar de regra extra). */
 .plan-bloco-criterios{flex:1.6 1 360px}
 .plan-bloco-gerador-equipe{flex:1 1 240px}
-.plan-config-campos{margin-top:0}
-/* Com equipe, a configuração (só deslocamento) vira uma faixa compacta e a equipe ocupa a linha de baixo — sem buraco ao lado da lista de consultores. */
-.plan-blocos:has(#plan-equipe-wrap:not(.hidden)) .plan-bloco-config,.plan-blocos:has(#plan-equipe-wrap:not(.hidden)) .plan-bloco-equipe{flex:1 1 100%}
-.plan-blocos:has(#plan-equipe-wrap:not(.hidden)) .plan-config-campos .field{max-width:320px}
-.plan-bloco-datas{flex:1 1 100%}
+/* Configuração das visitas: mesma linguagem visual do gerador — equipe à
+   esquerda (começa pela equipe, não pelo deslocamento), datas+confirmação à
+   direita (mais denso: deslocamento, chips de datas e as 4 ações). Os dois
+   lados ficam sempre visíveis (ao contrário do gerador, aqui nunca falta
+   conteúdo: sem equipe vinculada, a coluna da esquerda mostra o campo avulso
+   "Horas por visita" no lugar da lista). */
+.plan-bloco-composer-equipe{flex:1 1 280px}
+.plan-bloco-composer-datas{flex:1.6 1 360px}
 .plan-bloco-titulo{display:flex;align-items:center;gap:8px;margin:0 0 10px;font-size:11px;font-weight:800;letter-spacing:.5px;text-transform:uppercase;color:var(--navy)}
 .plan-bloco-titulo::before{content:'';width:3px;height:13px;border-radius:2px;background:var(--blue)}
+.plan-bloco-subtitulo{margin:14px 0 8px;font-size:10.5px;font-weight:800;letter-spacing:.5px;text-transform:uppercase;color:var(--muted)}
 .plan-bloco-linha{display:flex;flex-wrap:wrap;gap:12px;margin-top:12px}
 .plan-bloco-linha .field{flex:1 1 130px}
 .plan-equipe-linha{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 10px;margin-bottom:6px;border:1px solid var(--border);border-radius:8px;background:#fbfcfe;transition:background .12s,border-color .12s}
@@ -665,36 +667,34 @@ h1{margin:0;font-size:22px;font-weight:800}
       <h3 class="plan-section-titulo">Configuração das visitas</h3>
       <p class="plan-section-sub">Revise a equipe e confirme as datas selecionadas.</p>
       <div class="plan-blocos">
-        <section class="plan-bloco plan-bloco-config">
-          <h4 class="plan-bloco-titulo">Configuração da visita</h4>
-          <div class="plan-bloco-linha plan-config-campos">
-            <div class="field" id="plan-single-horas-wrap">
-              <label for="plan-sel-horas">Horas por visita</label>
-              <input type="number" id="plan-sel-horas" value="8" min="0.5" step="0.5">
-            </div>
-            <div class="field">
-              <label for="plan-sel-desloc" title="Horas de deslocamento previstas, fora da carga horária da assessoria — vão pro banco de horas. Aplicado às datas marcadas em 'Datas selecionadas' ao confirmar.">Deslocamento das visitas selecionadas (opcional, até 2h)</label>
-              <input type="number" id="plan-sel-desloc" min="0" max="2" step="0.5" placeholder="0">
-            </div>
+        <section class="plan-bloco plan-bloco-composer-equipe">
+          <h4 class="plan-bloco-titulo">Equipe da assessoria</h4>
+          <div class="field" id="plan-single-horas-wrap">
+            <label for="plan-sel-horas">Horas por visita</label>
+            <input type="number" id="plan-sel-horas" value="8" min="0.5" step="0.5">
+          </div>
+          <div id="plan-equipe-wrap" class="hidden">
+            <div id="plan-equipe-lista"></div>
+            <div id="plan-equipe-total"></div>
           </div>
         </section>
-        <section class="plan-bloco plan-bloco-equipe hidden" id="plan-equipe-wrap">
-          <h4 class="plan-bloco-titulo">Equipe da assessoria</h4>
-          <div id="plan-equipe-lista"></div>
-          <div id="plan-equipe-total"></div>
-        </section>
-        <section class="plan-bloco plan-bloco-datas">
-          <h4 class="plan-bloco-titulo">Datas selecionadas</h4>
+        <section class="plan-bloco plan-bloco-composer-datas">
+          <h4 class="plan-bloco-titulo">Datas e confirmação</h4>
+          <div class="field">
+            <label for="plan-sel-desloc" title="Horas de deslocamento previstas, fora da carga horária da assessoria — vão pro banco de horas. Aplicado às datas marcadas em 'Datas selecionadas' ao confirmar.">Deslocamento das visitas selecionadas (opcional, até 2h)</label>
+            <input type="number" id="plan-sel-desloc" min="0" max="2" step="0.5" placeholder="0">
+          </div>
+          <h5 class="plan-bloco-subtitulo">Datas selecionadas</h5>
           <div id="plan-sel-resumo"></div>
+          <div class="plan-composer-actions">
+            <button type="button" class="btn btn-primary" id="btn-plan-adicionar" disabled>Adicionar visitas selecionadas</button>
+            <button type="button" class="btn plan-btn-sec" id="btn-plan-remover" disabled>Remover do planejamento</button>
+            <button type="button" class="btn plan-btn-ghost" id="btn-plan-limpar-selecao" disabled>Limpar seleção</button>
+            <button type="button" class="btn plan-btn-aviso" id="btn-limpar-plan">Limpar planejamento</button>
+          </div>
+          <div class="plan-sel-msg" id="plan-sel-msg" role="status"></div>
         </section>
       </div>
-      <div class="plan-composer-actions">
-        <button type="button" class="btn btn-primary" id="btn-plan-adicionar" disabled>Adicionar visitas selecionadas</button>
-        <button type="button" class="btn plan-btn-sec" id="btn-plan-remover" disabled>Remover do planejamento</button>
-        <button type="button" class="btn plan-btn-ghost" id="btn-plan-limpar-selecao" disabled>Limpar seleção</button>
-        <button type="button" class="btn plan-btn-aviso" id="btn-limpar-plan">Limpar planejamento</button>
-      </div>
-      <div class="plan-sel-msg" id="plan-sel-msg" role="status"></div>
     </div>
     <div class="plan-legend">
       <span><i class="dot-sel-nova"></i>Selecionada para novo planejamento</span>
