@@ -158,13 +158,57 @@ test('20) textos dos relatórios mensal e anual citam férias e capacidade ajust
   const l = mk([{ id: 'v', dataISO: '2027-02-17', horasNoDia: 64 }]);
   const r = resumoMes(l, 2027, 2, '2027-02-20', fer), mods = porModalidade(l, '2027-02-01', '2027-02-28'), bm = bancoMensal(l, [], 2027, HOJE).meses[1];
   const m = resumoTextoMensal({ rotuloMes: 'fevereiro/2027', r, modalidades: mods, banco: bm }).join(' ');
-  assert.match(m, /Férias: 10 de 20 dias úteis/); assert.match(m, /144h para 72h/); assert.match(m, /57,6h/); assert.match(m, /88,9%/);
+  assert.match(m, /Férias: 10 de 20 dias úteis no mês\./); assert.ok(!/144h para|original|descontad/.test(m)); assert.match(m, /88,9%/);
   const a = resumoAno(l, 2027, '2027-04-10', fer);
   const t = resumoTextoAnual({ ano: 2027, a, modalidades: porModalidade(l, '2027-01-01', '2027-12-31'), banco: bancoMensal(l, [], 2027, HOJE) }).join(' ');
-  assert.match(t, /10 dias úteis no ano/); assert.match(t, /ajustada/); assert.ok(!/NaN|undefined|Infinity/.test(m + t));
+  assert.match(t, /Férias: 10 dias úteis no ano\./); assert.ok(!/original|descontad/.test(t)); assert.ok(!/NaN|undefined|Infinity/.test(m + t));
 });
 test('sem férias o texto mensal não menciona férias (relatório atual preservado)', () => {
   const l = mk([{ id: 'v', dataISO: '2027-02-17', horasNoDia: 64 }]);
   const r = resumoMes(l, 2027, 2, HOJE);
   assert.ok(!/férias/i.test(resumoTextoMensal({ rotuloMes: 'x', r, modalidades: porModalidade(l, '2027-02-01', '2027-02-28'), banco: bancoMensal(l, [], 2027, HOJE).meses[1] }).join(' ')));
+});
+
+// ---------- previsão de banco de horas (coluna "Planejadas") ----------
+import { bancoPrevistoPorDia, bancoPrevistoNoPeriodo } from '../js/meu-dashboard.js';
+const assB = (id, visitas, plan, extra = {}) => ({ id, owner_id: EU, programa: 'BP', nome: 'N' + id, cliente_nome: 'C' + id, ativo: true, ...extra, data: { visitas, visitasPlanejadas: plan } });
+const mkB = (assessorias, hoje = '2027-06-15') => montarAtendimentos({ userId: EU, hoje, assessorias });
+
+test('banco previsto: deslocamento planejado futuro, agrupado por mês, sem tocar o saldo', () => {
+  const l = mkB([assB('1', [], [{ id: 'p1', dataISO: '2027-07-05', horas: 8, deslocamentoHoras: 1.5 }, { id: 'p2', dataISO: '2027-07-20', horas: 8, deslocamentoHoras: 2 }, { id: 'p3', dataISO: '2027-08-03', horas: 8 }])]);
+  const b = bancoMensal(l, [], 2027, '2027-06-15');
+  assert.equal(b.meses[6].planejado, 3.5); assert.equal(b.meses[7].planejado, 0); assert.equal(b.planejado, 3.5);
+  assert.equal(b.meses[6].gerado, 0); assert.equal(b.meses[6].saldo, 0); assert.equal(b.gerado, 0); assert.equal(b.pendente, 0);
+});
+test('limite de 2h/dia vale para o CONJUNTO das assessorias do dia (não por assessoria)', () => {
+  const l = mkB([assB('1', [], [{ id: 'a', dataISO: '2027-07-05', horas: 4, deslocamentoHoras: 1.5 }]), assB('2', [], [{ id: 'b', dataISO: '2027-07-05', horas: 4, deslocamentoHoras: 1.5 }]), assB('3', [], [{ id: 'c', dataISO: '2027-07-06', horas: 4, deslocamentoHoras: 3 }])]);
+  const d = bancoPrevistoPorDia(l, '2027-07-01', '2027-07-31');
+  assert.deepEqual(d, [{ dataISO: '2027-07-05', total: 3, previsto: 2 }, { dataISO: '2027-07-06', total: 3, previsto: 2 }]);
+  assert.equal(bancoPrevistoNoPeriodo(l, '2027-07-01', '2027-07-31'), 4);
+});
+test('abaixo do limite o previsto é o próprio total do dia', () => {
+  const l = mkB([assB('1', [], [{ id: 'a', dataISO: '2027-07-05', horas: 4, deslocamentoHoras: 0.5 }]), assB('2', [], [{ id: 'b', dataISO: '2027-07-05', horas: 4, deslocamentoHoras: 1 }])]);
+  assert.equal(bancoPrevistoNoPeriodo(l, '2027-07-01', '2027-07-31'), 1.5);
+});
+test('sem duplicidade: planejado que virou visita realizada sai da previsão e entra no gerado', () => {
+  const l = mkB([assB('1', [{ id: 'v', dataISO: '2027-07-05', horasNoDia: 8, deslocamentoHoras: 1.5 }], [{ id: 'p', dataISO: '2027-07-05', horas: 8, deslocamentoHoras: 1.5 }, { id: 'q', dataISO: '2027-07-12', horas: 8, deslocamentoHoras: 1 }])], '2027-07-10');
+  const b = bancoMensal(l, [], 2027, '2027-07-10');
+  assert.equal(b.meses[6].gerado, 1.5); assert.equal(b.meses[6].planejado, 1); // só 12/07 é previsão
+});
+test('não prevê: atrasado (data passada sem registro), assessoria arquivada, treinamento, diagnóstico', () => {
+  const l = montarAtendimentos({ userId: EU, hoje: '2027-07-10', assessorias: [
+    assB('1', [], [{ id: 'a', dataISO: '2027-07-01', horas: 8, deslocamentoHoras: 2 }]),
+    assB('2', [], [{ id: 'b', dataISO: '2027-07-20', horas: 8, deslocamentoHoras: 2 }], { ativo: false })],
+    aulas: [{ id: 'au', treinamento_id: 't', data_iso: '2027-07-21', instrutor_id: EU, realizada: false, horas_planejadas: 8, deslocamento_planejado: 2 }],
+    treinamentos: [{ id: 't', nome: 'T', empresa_nome: 'E', status: 'planejado' }] });
+  assert.equal(bancoPrevistoNoPeriodo(l, '2027-07-01', '2027-07-31'), 0);
+});
+test('não prevê deslocamento de outro consultor (participantes)', () => {
+  const outro = assB('1', [], [{ id: 'p', dataISO: '2027-07-20', horas: 8, deslocamentoHoras: 2, participantes: [{ consultorId: 'u-outro', nome: 'O', horas: 8 }] }], { owner_id: 'u-outro' });
+  assert.equal(bancoPrevistoNoPeriodo(mkB([outro]), '2027-07-01', '2027-07-31'), 0);
+});
+test('meses sem registros e ano com planejamento futuro', () => {
+  const b = bancoMensal(mkB([assB('1', [], [{ id: 'p', dataISO: '2028-02-10', horas: 8, deslocamentoHoras: 2 }])]), [], 2028, '2027-06-15');
+  assert.equal(b.meses.length, 12); assert.equal(b.meses[1].planejado, 2); assert.equal(b.meses.filter(m => m.planejado > 0).length, 1); assert.equal(b.planejado, 2);
+  const vazio = bancoMensal([], [], 2027, '2027-06-15'); assert.ok(vazio.meses.every(m => m.planejado === 0)); assert.equal(vazio.planejado, 0);
 });

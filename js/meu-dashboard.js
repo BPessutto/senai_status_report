@@ -154,6 +154,8 @@ export function montarAtendimentos({ userId, assessorias = [], diagnosticos = []
         out.push({
           ...base, id: `a:${a.id}:p:${p.id || i}`, dataISO: p.dataISO, estado: estadoPlanejado(p.dataISO),
           horas, horasPlanejadas: horas, deslocamento: arred(p.deslocamentoHoras), geraBanco: false,
+          // Só assessoria entra na previsão de banco (treinamento e diagnóstico não geram banco).
+          bancoPrevisto: arred(p.deslocamentoHoras) > 0,
         });
       });
     }
@@ -311,6 +313,25 @@ export function porModalidade(atend, inicio, fim) {
 // Nada é zerado na virada do mês e nada é transportado automaticamente:
 // "pendente do mês" = gerado - compensado do próprio mês; se compensou mais do
 // que gerou, o excedente fica registrado como tal (pode estar quitando mês anterior).
+// PREVISÃO de banco (estimativa, nunca confirmada): deslocamento PLANEJADO futuro de
+// assessorias em que participo. O sistema guarda só `deslocamentoHoras` (total) e não
+// distingue "horas adicionais elegíveis" do deslocamento total; a hipótese é tratar o
+// deslocamento planejado como elegível, limitado a 2h/dia pelo CONJUNTO das assessorias
+// do dia: previsto do dia = min(2h, soma planejada do dia). Não entra: visita já
+// realizada (a entrada planejada daquela data é descartada em montarAtendimentos, então
+// nada conta como planejado e realizado ao mesmo tempo), planejado atrasado (data
+// passada sem registro), treinamento, diagnóstico e deslocamento de outros consultores.
+export function bancoPrevistoPorDia(atend, inicio, fim) {
+  const porDia = new Map();
+  noPeriodo(atend, inicio, fim).filter(a => a.estado === 'planejado' && a.bancoPrevisto)
+    .forEach(a => porDia.set(a.dataISO, arred((porDia.get(a.dataISO) || 0) + a.deslocamento)));
+  return [...porDia].map(([dataISO, total]) => ({ dataISO, total, previsto: Math.min(LIMITE_DESLOCAMENTO_DIA, total) }))
+    .sort((x, y) => x.dataISO.localeCompare(y.dataISO));
+}
+export function bancoPrevistoNoPeriodo(atend, inicio, fim) {
+  return arred(bancoPrevistoPorDia(atend, inicio, fim).reduce((t, d) => t + d.previsto, 0));
+}
+
 export function bancoMensal(atend, compensacoes, ano, hoje) {
   const meses = Array.from({ length: 12 }, (_, i) => {
     const mes = i + 1, ini = inicioDoMes(ano, mes), fim = fimDoMes(ano, mes);
@@ -318,11 +339,13 @@ export function bancoMensal(atend, compensacoes, ano, hoje) {
     const compensado = arred(compensacoes.filter(c => c.data_iso >= ini && c.data_iso <= fim).reduce((s, c) => s + (num(c.horas) || 8), 0));
     const saldo = arred(gerado - compensado);
     const status = statusDoMes(ano, mes, hoje);
-    return { mes, status, gerado, compensado, saldo, pendente: Math.max(0, saldo), excedenteCompensado: Math.max(0, -saldo),
+    const planejado = bancoPrevistoNoPeriodo(atend, ini, fim); // previsão: NUNCA entra no saldo
+    return { mes, status, planejado, gerado, compensado, saldo, pendente: Math.max(0, saldo), excedenteCompensado: Math.max(0, -saldo),
       pendenciaEmMesEncerrado: status === 'encerrado' && saldo > 0 };
   });
   return {
     meses,
+    planejado: arred(meses.reduce((s, m) => s + m.planejado, 0)),
     gerado: arred(meses.reduce((s, m) => s + m.gerado, 0)),
     compensado: arred(meses.reduce((s, m) => s + m.compensado, 0)),
     pendente: arred(meses.reduce((s, m) => s + m.pendente, 0)),
@@ -364,7 +387,7 @@ export function resumoTextoMensal({ rotuloMes, r, modalidades, banco }) {
   if (r.comFerias) {
     frases.push(r.semCapacidade
       ? `Em ${rotuloMes} todos os ${r.diasUteisMes} dias úteis estão em férias: sem capacidade disponível (ocupação N/A).`
-      : `Férias: ${r.diasUteisFerias} de ${r.diasUteisMes} dias úteis, reduzindo a capacidade de ${fmtH(r.capacidadeOriginal)} para ${fmtH(r.capacidade)} (meta ajustada ${fmtH(r.meta)}).`);
+      : `Férias: ${r.diasUteisFerias} de ${r.diasUteisMes} dias úteis no mês.`);
   }
   if (r.realizado === 0 && r.planejado === 0) {
     frases.push(`Em ${rotuloMes} não há atendimento realizado nem planejado registrado.`);
@@ -388,8 +411,8 @@ export function resumoTextoMensal({ rotuloMes, r, modalidades, banco }) {
 export function resumoTextoAnual({ ano, a, modalidades, banco }) {
   const t = a.total, frases = [];
   if (t.realizado === 0 && t.planejado === 0) return [`Em ${ano} não há atendimento realizado nem planejado registrado.`];
-  frases.push(`Em ${ano} foram realizadas ${fmtH(t.realizado)} de atendimento, ${fmtPct(t.ocupRealizada)} da capacidade anual ${t.comFerias ? 'ajustada ' : ''}de ${fmtH(t.capacidade)} (meta ${fmtH(t.meta)}).`);
-  if (t.comFerias) frases.push(`Férias: ${t.diasUteisFerias} dias úteis no ano reduziram a capacidade de ${fmtH(t.capacidadeOriginal)} para ${fmtH(t.capacidade)} (${fmtH(t.capacidadeDescontada)} descontadas).`);
+  frases.push(`Em ${ano} foram realizadas ${fmtH(t.realizado)} de atendimento, ${fmtPct(t.ocupRealizada)} da capacidade anual de ${fmtH(t.capacidade)} (meta ${fmtH(t.meta)}).`);
+  if (t.comFerias) frases.push(`Férias: ${t.diasUteisFerias} dias úteis no ano.`);
   if (a.mesesAvaliados > 0) {
     frases.push(`${a.mesesNaMeta} de ${a.mesesAvaliados} mês(es) encerrado(s) com capacidade atingiram a meta de 80%; nos meses encerrados a ocupação foi ${fmtPct(a.ocupMesesEncerrados)}.`);
   } else frases.push('Nenhum mês do ano está encerrado ainda; o realizado não é comparável à meta.');
