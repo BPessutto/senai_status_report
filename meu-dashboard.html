@@ -167,7 +167,6 @@
           <button type="button" id="v-anual" aria-pressed="false">Anual</button>
         </div>
       </div>
-      <div class="field" style="flex:1;min-width:180px"><label for="f-unidade">Unidade (aparece nos relatórios)</label><input type="text" id="f-unidade" maxlength="60" placeholder="Ex.: SENAI Ribeirão Preto"></div>
     </div>
   </div>
 
@@ -552,12 +551,11 @@
   }
 
   // ---------- relatórios impressos ----------
-  const unidade = () => $('f-unidade').value.trim();
   const emissao = () => { const d = new Date(); const z = (n) => String(n).padStart(2, '0'); return `${z(d.getDate())}/${z(d.getMonth() + 1)}/${d.getFullYear()} ${z(d.getHours())}:${z(d.getMinutes())}`; };
   const cabecalho = (titulo, periodoTxt) => `
     <div class="rel-head"><img src="assets/logo-senai.png" alt="SENAI">
       <div class="rel-titulo"><h1>${titulo}</h1><div>Painel de Assessorias · indicadores individuais de ocupação</div></div>
-      <div class="rel-meta"><div><b>Consultor:</b> ${esc(nomeConsultor)}</div><div><b>Unidade:</b> ${esc(unidade() || '—')}</div></div>
+      <div class="rel-meta"><div><b>Consultor:</b> ${esc(nomeConsultor)}</div><div><b>Instituição:</b> SENAI-SP</div></div>
       <div class="rel-meta"><div class="rel-periodo">${periodoTxt}</div></div></div>`;
   const kpiRel = (rot, val, sub, cls = '') => `<div class="rel-kpi ${cls}"><div class="r">${rot}</div><div class="v">${val}</div><div class="s">${sub}</div></div>`;
   const tabelaAtend = (lista, max) => {
@@ -638,13 +636,13 @@
 
   // ---------- filtros / inicialização ----------
   function montarFiltros() {
-    const anosDados = atend.map(a => Number(a.dataISO.slice(0, 4)));
+    // Anos de 2026 até o ano atual + 5 (consulta e planejamento futuros; nada anterior a 2026).
     const atual = Number(hoje.slice(0, 4));
-    const min = Math.min(atual - 1, ...anosDados), max = Math.max(atual + 1, ...anosDados);
+    const min = Math.min(2026, atual), max = atual + 5;
     $('f-ano').innerHTML = Array.from({ length: max - min + 1 }, (_, i) => min + i).map(y => `<option value="${y}">${y}</option>`).join('');
     $('f-mes').innerHTML = MONTH_NAMES.map((m, i) => `<option value="${i + 1}">${m}</option>`).join('');
     $('h-mod').innerHTML = '<option value="">Todas</option>' + D.MODALIDADES.map(m => `<option value="${m.id}">${m.rotulo}</option>`).join('');
-    if (ano < min || ano > max) ano = atual;
+    if (ano < min || ano > max) ano = atual; // ?ano= fora da faixa volta ao ano atual
     $('f-ano').value = ano; $('f-mes').value = mes;
   }
 
@@ -657,12 +655,11 @@
   $('btn-ferias').addEventListener('click', abrirModalFerias);
   $('btn-rel-mensal').addEventListener('click', () => imprimir('mensal'));
   $('btn-rel-anual').addEventListener('click', () => imprimir('anual'));
-  $('f-unidade').addEventListener('input', () => { try { localStorage.setItem('meuDashboardUnidade', $('f-unidade').value); } catch (e) {} });
 
   (async () => {
     session = await requireSession();
     if (!session) return;
-    try { $('f-unidade').value = localStorage.getItem('meuDashboardUnidade') || ''; } catch (e) {}
+    try { localStorage.removeItem('meuDashboardUnidade'); } catch (e) {} // campo Unidade removido: limpa o valor antigo
     const { data: perfil } = await sb.from('profiles').select('nome,email').eq('id', session.user.id).maybeSingle();
     nomeConsultor = (perfil && (perfil.nome || perfil.email)) || session.user.email;
     $('user-line').textContent = `${nomeConsultor} · ${session.user.email}`;
