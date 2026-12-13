@@ -119,6 +119,7 @@
       <button class="btn btn-primary hidden" id="btn-nova">+ Nova assessoria</button>
       <button class="btn btn-ghost hidden" id="btn-diagnostico">+ Diagnóstico</button>
       <button class="btn btn-ghost hidden" id="btn-novo-treinamento">+ Treinamento</button>
+      <a class="btn btn-ghost hidden" id="btn-meu-dashboard" href="meu-dashboard.html">Meu Dashboard</a>
       <button class="btn btn-ghost hidden" id="btn-ver-arquivadas">Ver arquivadas</button>
       <button class="btn btn-ghost" id="btn-logout">Sair</button>
     </div>
@@ -1646,6 +1647,8 @@
     // Diagnóstico é ação exclusiva do dono de fato — gestor (sempre em modo
     // ?as= nesta página) só enxerga a lista, nunca o botão de criar.
     document.getElementById('btn-diagnostico').classList.toggle('hidden', isGestorUser);
+    // Meu Dashboard é sempre o do usuário logado — não faz sentido no modo ?as= do gestor.
+    document.getElementById('btn-meu-dashboard').classList.toggle('hidden', isGestorUser);
 
     await carregarConsultoresDisponiveis();
     // loadDiagnosticos() precisa rodar antes de loadAssessorias(): o

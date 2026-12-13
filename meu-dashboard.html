@@ -1,0 +1,524 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Meu Dashboard</title>
+<link rel="stylesheet" href="js/shared.css">
+<style>
+  .wrap{max-width:1180px}
+  .header-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:14px;flex-wrap:wrap}
+  .filtros{display:flex;gap:14px;align-items:flex-end;flex-wrap:wrap}
+  .filtros .field{margin-bottom:0;min-width:120px}
+  .seg{display:inline-flex;border:1px solid var(--border);border-radius:8px;overflow:hidden}
+  .seg button{border:0;background:#fff;color:var(--navy);font:inherit;font-size:12.5px;font-weight:700;padding:9px 16px;cursor:pointer}
+  .seg button[aria-pressed="true"]{background:var(--navy);color:#fff}
+  .nota{font-size:12px;color:var(--muted);line-height:1.5}
+
+  .kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-top:14px}
+  .kpi{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow);padding:14px 16px;min-width:0}
+  .kpi-rot{font-size:10.5px;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:.4px}
+  .kpi-val{font-size:26px;font-weight:800;color:var(--navy);line-height:1.15;margin-top:4px;font-variant-numeric:tabular-nums}
+  .kpi-sub{font-size:11.5px;color:var(--muted);margin-top:4px;line-height:1.4;overflow-wrap:anywhere}
+  .kpi.destaque{grid-column:span 2;border-color:#bfd3e5;background:linear-gradient(180deg,#f3f8fd,#fff)}
+  .kpi.destaque .kpi-val{font-size:40px}
+  .kpi.real .kpi-val{color:var(--green)} .kpi.plan .kpi-val{color:var(--blue)}
+  .kpi.acima .kpi-val{color:var(--green)} .kpi.abaixo .kpi-val{color:var(--amber)}
+  .kpi.alerta .kpi-val{color:var(--danger)}
+  .medidor{position:relative;height:12px;background:#eef1f5;border-radius:999px;margin-top:10px;overflow:visible}
+  .medidor .m-real{position:absolute;left:0;top:0;bottom:0;background:var(--green);border-radius:999px}
+  .medidor .m-plan{position:absolute;top:0;bottom:0;background:var(--blue);opacity:.55}
+  .medidor .m-meta{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--amber)}
+  .medidor-leg{display:flex;justify-content:space-between;font-size:10.5px;color:var(--muted);margin-top:6px;gap:8px;flex-wrap:wrap}
+  .legenda{display:flex;gap:14px;flex-wrap:wrap;font-size:11.5px;color:var(--muted);margin-bottom:8px}
+  .legenda i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+  .legenda i.tr{height:0;border-top:2px dashed;width:16px;border-radius:0}
+  .duas{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  .duas .card{margin-top:14px}
+  .tabela-wrap{overflow-x:auto}
+  table.dt{width:100%;border-collapse:collapse;font-size:12.5px;font-variant-numeric:tabular-nums}
+  table.dt th{font-size:10.5px;text-transform:uppercase;letter-spacing:.4px;color:var(--muted);text-align:left;padding:8px 10px;border-bottom:2px solid var(--border);white-space:nowrap}
+  table.dt td{padding:8px 10px;border-bottom:1px solid #eef1f5;vertical-align:top}
+  table.dt td.n,table.dt th.n{text-align:right}
+  table.dt tfoot td{font-weight:800;border-top:2px solid var(--border);border-bottom:0}
+  .tag{display:inline-block;font-size:10.5px;font-weight:800;padding:2px 8px;border-radius:999px;white-space:nowrap}
+  .tag.realizado{background:var(--greenbg);color:var(--green)} .tag.planejado{background:#dbeafe;color:#1e40af}
+  .tag.atrasado{background:var(--amberbg);color:var(--amber)}
+  .tag.encerrado{background:#eef1f5;color:#475569} .tag.atual{background:#dbeafe;color:#1e40af} .tag.futuro{background:#f1f5f9;color:#64748b}
+  .pend{color:var(--danger);font-weight:800}
+  .hbars{display:flex;flex-direction:column;gap:12px}
+  .hbar{display:grid;grid-template-columns:110px 1fr auto;gap:4px 10px;align-items:center}
+  .hbar-rot{font-size:12.5px;font-weight:700;color:var(--navy)}
+  .hbar-trilho{height:14px;background:#eef1f5;border-radius:999px;overflow:hidden}
+  .hbar-preench{height:100%;border-radius:999px}
+  .hbar-val{font-size:12.5px;font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap} .hbar-val span{color:var(--muted);margin-left:4px}
+  .hbar-extra{grid-column:2 / 4;font-size:11px;color:var(--muted);margin-top:-6px}
+  .mini{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:12px}
+  .mini div{background:#f8fafc;border:1px solid var(--border);border-radius:8px;padding:8px 10px}
+  .mini b{display:block;font-size:18px;color:var(--navy)} .mini span{font-size:10.5px;color:var(--muted);text-transform:uppercase;font-weight:800;letter-spacing:.3px}
+  .filtros-tab{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+  .filtros-tab .field{margin-bottom:0}
+  details.como{margin-top:14px} details.como summary{cursor:pointer;font-weight:800;color:var(--navy);font-size:13px}
+  details.como ul{margin:10px 0 0 18px;padding:0;font-size:12.5px;line-height:1.55;color:var(--text)}
+  .vazio{padding:26px 10px;text-align:center;color:var(--muted);font-size:13px}
+  @media(max-width:980px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.duas{grid-template-columns:1fr}}
+  @media(max-width:520px){.kpis{grid-template-columns:1fr}.kpi.destaque{grid-column:auto}.kpi.destaque .kpi-val{font-size:34px}.hbar{grid-template-columns:90px 1fr auto}.mini{grid-template-columns:repeat(2,minmax(0,1fr))}.filtros .field{flex:1 1 100px}}
+
+  /* ============ RELATÓRIOS IMPRESSOS (A4 paisagem, UMA página) ============ */
+  #relatorio{display:none}
+  body.previa-relatorio #app{display:none}
+  body.previa-relatorio #relatorio{display:block;padding:12px;background:#9aa4b2}
+  body.previa-relatorio #relatorio .rel{margin:0 auto;box-shadow:0 4px 22px rgba(0,0,0,.35)}
+  .rel{width:281mm;height:193mm;overflow:hidden;background:#fff;color:#1f2937;font-size:8.6pt;line-height:1.3;display:flex;flex-direction:column;gap:3mm;position:relative;-webkit-print-color-adjust:exact;print-color-adjust:exact;break-inside:avoid;page-break-inside:avoid}
+  .rel *{box-sizing:border-box}
+  .rel-head{flex:0 0 17mm;display:flex;align-items:center;gap:5mm;border-top:1.6mm solid #17365d;border-bottom:.5mm solid #2f75b5;padding:2mm 0 1.5mm}
+  .rel-head img{height:9mm;display:block}
+  .rel-titulo{flex:1;min-width:0} .rel-titulo h1{margin:0;font-size:15pt;color:#17365d;font-weight:800;line-height:1.1} .rel-titulo div{font-size:8pt;color:#64748b;margin-top:.8mm}
+  .rel-meta{text-align:right;font-size:8.4pt;line-height:1.35} .rel-meta b{color:#17365d}
+  .rel-periodo{font-size:13pt;font-weight:800;color:#2f75b5;line-height:1.1}
+  .rel-kpis{flex:0 0 17.5mm;display:grid;gap:2.5mm}
+  .rel-kpi{border:.3mm solid #d9e2ec;border-radius:2mm;padding:1.6mm 2.4mm;background:#f8fafc;min-width:0;overflow:hidden}
+  .rel-kpi.dest{background:#eef5fc;border-color:#9fc2e3}
+  .rel-kpi .r{font-size:6.6pt;font-weight:800;color:#64748b;text-transform:uppercase;letter-spacing:.2mm;white-space:nowrap}
+  .rel-kpi .v{font-size:15pt;font-weight:800;color:#17365d;line-height:1.1;margin-top:.4mm;font-variant-numeric:tabular-nums}
+  .rel-kpi .s{font-size:6.6pt;color:#64748b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .rel-kpi.g .v{color:#2e7d32} .rel-kpi.b .v{color:#2f75b5} .rel-kpi.a .v{color:#b45309}
+  .rel-row{display:grid;gap:3mm;min-height:0}
+  .rel-box{border:.3mm solid #d9e2ec;border-radius:2mm;padding:2mm 2.6mm;min-width:0;min-height:0;overflow:hidden;display:flex;flex-direction:column}
+  .rel-box h2{margin:0 0 1.2mm;font-size:8pt;text-transform:uppercase;letter-spacing:.25mm;color:#17365d;font-weight:800}
+  .rel-box .graf{flex:1;min-height:0;display:flex;align-items:center}
+  .rel-box .graf svg{width:100%;height:auto;max-height:100%}
+  .rel-box ul{margin:0;padding-left:4mm;font-size:8.1pt} .rel-box li{margin-bottom:.7mm}
+  .rel-box .hbars{gap:2.6mm;width:100%} .rel-box .hbar{grid-template-columns:24mm 1fr auto;gap:1mm 2mm}
+  .rel-box .hbar-rot{font-size:8.4pt} .rel-box .hbar-val{font-size:8.4pt} .rel-box .hbar-trilho{height:3.6mm} .rel-box .hbar-extra{font-size:6.8pt;margin-top:-.6mm}
+  table.rt{width:100%;table-layout:fixed;border-collapse:collapse;font-size:7.6pt;font-variant-numeric:tabular-nums}
+  table.rt th{font-size:6.4pt;text-transform:uppercase;color:#64748b;text-align:left;padding:.7mm 1.2mm;border-bottom:.4mm solid #d9e2ec;white-space:nowrap}
+  table.rt td{padding:.6mm 1.2mm;border-bottom:.2mm solid #eef1f5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  table.rt.compacta{font-size:7.2pt} table.rt.compacta td{padding:.25mm 1.2mm} table.rt.compacta th{padding:.5mm 1.2mm}
+  table.rt td.n,table.rt th.n{text-align:right} table.rt tfoot td{font-weight:800;border-top:.4mm solid #d9e2ec;border-bottom:0}
+  .rel-banco{display:grid;grid-template-columns:repeat(3,1fr);gap:2mm;margin-top:auto;padding-top:1.2mm}
+  .rel-banco div{background:#f8fafc;border:.3mm solid #d9e2ec;border-radius:1.6mm;padding:.7mm 2mm} .rel-banco b{display:block;font-size:10pt;line-height:1.15;color:#17365d} .rel-banco span{font-size:6.4pt;text-transform:uppercase;font-weight:800;color:#64748b}
+  .rel-foot{flex:0 0 5mm;display:flex;justify-content:space-between;gap:4mm;font-size:6.8pt;color:#64748b;border-top:.3mm solid #d9e2ec;padding-top:1mm;white-space:nowrap}
+  .rel .legenda{font-size:7pt;margin-bottom:.6mm;gap:3mm} .rel .legenda i{width:2.2mm;height:2.2mm}
+
+  @page{size:A4 landscape;margin:8mm}
+  @media print{
+    html,body{margin:0 !important;padding:0 !important;background:#fff !important;width:auto !important;height:auto !important}
+    body > *:not(#relatorio){display:none !important}
+    #relatorio{display:block !important;padding:0 !important;background:#fff !important}
+    .rel{margin:0 !important;box-shadow:none !important}
+  }
+</style>
+</head>
+<body>
+<div class="wrap" id="app">
+  <header>
+    <div class="top">
+      <div class="logo-group"><div class="logo-box logo-senai"><img src="assets/logo-senai.png" alt="SENAI"></div></div>
+      <div class="title-block">
+        <h1>Meu Dashboard</h1>
+        <div class="sub" id="user-line"></div>
+      </div>
+    </div>
+    <div class="header-actions">
+      <a class="btn btn-ghost" href="painel.html">‹ Minhas Assessorias</a>
+      <button class="btn btn-ghost" id="btn-rel-mensal" type="button" disabled>🖨 Relatório mensal</button>
+      <button class="btn btn-ghost" id="btn-rel-anual" type="button" disabled>🖨 Relatório anual</button>
+      <button class="btn btn-ghost" id="btn-logout" type="button">Sair</button>
+    </div>
+  </header>
+
+  <div id="erro" class="error-box hidden"></div>
+
+  <div class="card" id="filtros-card">
+    <div class="filtros">
+      <div class="field"><label for="f-ano">Ano</label><select id="f-ano"></select></div>
+      <div class="field" id="f-mes-wrap"><label for="f-mes">Mês</label><select id="f-mes"></select></div>
+      <div class="field"><label>Visão</label>
+        <div class="seg" role="group" aria-label="Visão">
+          <button type="button" id="v-mensal" aria-pressed="true">Mensal</button>
+          <button type="button" id="v-anual" aria-pressed="false">Anual</button>
+        </div>
+      </div>
+      <div class="field" style="flex:1;min-width:180px"><label for="f-unidade">Unidade (aparece nos relatórios)</label><input type="text" id="f-unidade" maxlength="60" placeholder="Ex.: SENAI Ribeirão Preto"></div>
+    </div>
+  </div>
+
+  <div id="conteudo" class="hidden">
+    <div class="kpis" id="kpis"></div>
+
+    <div class="card">
+      <div class="card-title"><span id="t-anual">Evolução anual</span></div>
+      <div class="legenda">
+        <span><i style="background:#2e7d32"></i>Realizado</span><span><i style="background:#2f75b5"></i>Planejado futuro</span>
+        <span><i class="tr" style="border-color:#64748b"></i>Capacidade 144h</span><span><i class="tr" style="border-color:#b45309"></i>Meta 80% (115,2h)</span>
+      </div>
+      <div id="g-anual"></div>
+      <div class="nota" style="margin-top:6px">Sob cada mês: ocupação (realizado ÷ 144h). Verde = mês encerrado que atingiu a meta; âmbar = encerrado abaixo da meta; cinza = mês em curso ou futuro (não comparável à meta).</div>
+    </div>
+
+    <div class="card" id="card-semanal">
+      <div class="card-title"><span id="t-semanal">Ocupação semanal</span></div>
+      <div class="legenda">
+        <span><i style="background:#2e7d32"></i>Realizado</span><span><i style="background:#2f75b5"></i>Planejado futuro</span>
+        <span><i class="tr" style="border-color:#64748b"></i>36h (144h ÷ 4)</span><span><i class="tr" style="border-color:#b45309"></i>28,8h (80%)</span>
+      </div>
+      <div id="g-semanal"></div>
+      <div class="nota" style="margin-top:6px">Semanas de segunda a domingo, recortadas pelo mês (só entram as horas do mês selecionado). Semanas incompletas, no início e no fim do mês, não são proporcionalizadas.</div>
+    </div>
+
+    <div class="duas">
+      <div class="card"><div class="card-title"><span id="t-modal">Atendimentos por modalidade</span></div><div id="g-modal"></div></div>
+      <div class="card"><div class="card-title"><span>Deslocamento</span></div><div id="g-desloc"></div></div>
+    </div>
+
+    <div class="card">
+      <div class="card-title"><span>Banco de horas</span></div>
+      <div id="banco"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-title"><span id="t-hist">Histórico dos atendimentos</span></div>
+      <div class="filtros-tab">
+        <div class="field"><label for="h-mod">Modalidade</label><select id="h-mod"></select></div>
+        <div class="field"><label for="h-est">Status</label>
+          <select id="h-est"><option value="">Todos</option><option value="realizado">Realizado</option><option value="planejado">Planejado</option><option value="atrasado">Atrasado (sem registro)</option></select></div>
+        <div class="field" style="flex:1;min-width:160px"><label for="h-busca">Buscar empresa ou atendimento</label><input type="text" id="h-busca" placeholder="Digite para filtrar"></div>
+      </div>
+      <div class="tabela-wrap" id="historico"></div>
+    </div>
+
+    <details class="card como">
+      <summary>Como os números são calculados</summary>
+      <ul>
+        <li><b>Capacidade:</b> 144h por mês = 100%. <b>Meta:</b> 80% = 115,2h por mês. Ocupação = horas de atendimento ÷ capacidade (não é limitada a 100%).</li>
+        <li><b>Deslocamento e compensação nunca entram na ocupação.</b> Só horas de atendimento apontadas.</li>
+        <li><b>Realizado × planejado:</b> o realizado prevalece. Numa assessoria, a entrada planejada de uma data que já tem visita registrada não é somada de novo. Planejado futuro = data de hoje em diante e ainda sem registro; planejado em data passada sem registro aparece como "atrasado" e <b>não</b> entra nas horas comprometidas.</li>
+        <li><b>Vários atendimentos no mesmo dia somam</b> (ex.: treinamento 4h + B+P 4h = 8h) e cada um mantém sua modalidade.</li>
+        <li><b>Só as suas horas:</b> em assessorias com mais de um consultor vale a sua parte; em treinamentos, só as aulas em que você é o instrutor (horas operacionais, não a carga do curso).</li>
+        <li><b>Modalidades:</b> B+P, MOVER, Diagnósticos (consolidado = realizado, ativo = planejado) e Treinamentos. Prospecção não entra.</li>
+        <li><b>Banco de horas:</b> segue o modelo atual do sistema — gerado = deslocamento realizado das visitas de assessoria; compensado = compensações lançadas (8h por dia, padrão). Treinamentos não geram banco. Nada é zerado nem transportado na virada do mês: a pendência de cada mês fica registrada.</li>
+        <li><b>Anual:</b> a "ocupação anual" usa a capacidade do ano todo (12 × 144h). O desempenho frente à meta só é medido nos meses encerrados; o mês em curso e os futuros aparecem como previsão.</li>
+      </ul>
+    </details>
+  </div>
+</div>
+
+<div id="relatorio" aria-hidden="true"></div>
+
+<script src="js/vendor/supabase.js"></script>
+<script src="js/supabase-config.js"></script>
+<script type="module">
+  import { sb } from './js/supabase-client.js';
+  import { requireSession, logout } from './js/session.js';
+  import { MONTH_NAMES, todayISO, fmtDateBR } from './js/calendar-utils.js';
+  import * as D from './js/meu-dashboard.js';
+  import { barrasEmpilhadasSVG, barrasHorizontaisHTML, COR, esc } from './js/dash-charts.js';
+
+  const $ = (id) => document.getElementById(id);
+  const MES_CURTO = ['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'];
+  const ST_ROTULO = { realizado: 'Realizado', planejado: 'Planejado', atrasado: 'Atrasado' };
+  const fmtH = D.fmtH, fmtPct = D.fmtPct;
+  const dec = (n) => (Math.round(n * 10) / 10).toLocaleString('pt-BR', { maximumFractionDigits: 1 });
+
+  let session = null, nomeConsultor = '', atend = [], compensacoes = [];
+  let hoje = todayISO();
+  let ano = Number(hoje.slice(0, 4)), mes = Number(hoje.slice(5, 7)), visao = 'mensal';
+
+  $('btn-logout').addEventListener('click', logout);
+
+  // ---------- carga (SÓ dados do usuário autenticado; o id vem da sessão, nunca da URL) ----------
+  async function carregar() {
+    const uid = session.user.id;
+    const [own, colab, diag, comp, aulasR] = await Promise.all([
+      sb.from('assessorias').select('*').eq('owner_id', uid),
+      sb.from('assessoria_colaboradores').select('assessoria_id').eq('colaborador_id', uid),
+      sb.from('atividades_consultor').select('*').eq('owner_id', uid).eq('tipo', 'diagnostico'),
+      sb.from('compensacoes').select('*').eq('owner_id', uid),
+      sb.from('treinamento_aulas').select('*').eq('instrutor_id', uid),
+    ]);
+    const erro = [own, colab, diag, comp, aulasR].find(r => r.error);
+    if (erro) throw new Error(erro.error.message);
+    const idsColab = (colab.data || []).map(c => c.assessoria_id).filter(id => !(own.data || []).some(a => a.id === id));
+    let vinculadas = [];
+    if (idsColab.length) {
+      const r = await sb.from('assessorias').select('*').in('id', idsColab);
+      if (r.error) throw new Error(r.error.message);
+      vinculadas = r.data || [];
+    }
+    const aulas = aulasR.data || [];
+    const idsT = [...new Set(aulas.map(a => a.treinamento_id))];
+    let treinamentos = [];
+    if (idsT.length) {
+      const r = await sb.from('treinamentos').select('id,nome,empresa_nome,status').in('id', idsT);
+      if (r.error) throw new Error(r.error.message);
+      treinamentos = r.data || [];
+    }
+    compensacoes = comp.data || [];
+    atend = D.montarAtendimentos({ userId: uid, assessorias: [...(own.data || []), ...vinculadas], diagnosticos: diag.data || [], aulas, treinamentos, hoje });
+  }
+
+  // ---------- período selecionado ----------
+  function periodo() {
+    if (visao === 'anual') return { ini: `${ano}-01-01`, fim: `${ano}-12-31`, cap: D.CAPACIDADE_MENSAL * 12, r: D.resumoAno(atend, ano, hoje).total };
+    return { ini: D.inicioDoMes(ano, mes), fim: D.fimDoMes(ano, mes), cap: D.CAPACIDADE_MENSAL, r: D.resumoMes(atend, ano, mes, hoje) };
+  }
+
+  function kpiMedidor(r) {
+    const max = Math.max(100, Math.ceil(r.ocupComprometida / 10) * 10);
+    const pos = (v) => Math.min(100, v / max * 100).toFixed(2);
+    return `<div class="medidor" role="img" aria-label="Ocupação ${fmtPct(r.ocupRealizada)} de uma meta de 80%">
+      <div class="m-real" style="width:${pos(r.ocupRealizada)}%"></div>
+      <div class="m-plan" style="left:${pos(r.ocupRealizada)}%;width:${(pos(Math.min(r.ocupComprometida, max)) - pos(r.ocupRealizada)).toFixed(2)}%"></div>
+      <div class="m-meta" style="left:${pos(80)}%" title="Meta 80%"></div></div>
+      <div class="medidor-leg"><span>0%</span><span style="color:var(--amber);font-weight:700">meta 80%</span><span>${max}%</span></div>`;
+  }
+
+  function renderKpis(p) {
+    const r = p.r, anual = visao === 'anual';
+    const dentro = r.realizado >= r.meta;
+    const bancoMes = D.bancoMensal(atend, compensacoes, ano, hoje);
+    const pend = anual ? bancoMes.pendente : bancoMes.meses[mes - 1].pendente;
+    const gerado = anual ? bancoMes.gerado : bancoMes.meses[mes - 1].gerado;
+    const comp = anual ? bancoMes.compensado : bancoMes.meses[mes - 1].compensado;
+    const acum = D.bancoAcumulado(atend, compensacoes);
+    $('kpis').innerHTML = `
+      <div class="kpi destaque ${dentro ? 'acima' : 'abaixo'}"><div class="kpi-rot">Ocupação realizada</div>
+        <div class="kpi-val">${fmtPct(r.ocupRealizada)}</div>
+        <div class="kpi-sub">${fmtH(r.realizado)} de ${fmtH(r.capacidade)} · ${dentro ? 'meta de 80% atingida' : `faltam ${fmtH(r.restanteMeta)} para a meta`}</div>${kpiMedidor(r)}</div>
+      <div class="kpi destaque plan"><div class="kpi-rot">Ocupação comprometida</div>
+        <div class="kpi-val">${fmtPct(r.ocupComprometida)}</div>
+        <div class="kpi-sub">Realizado + planejado futuro = ${fmtH(r.comprometido)}</div></div>
+      <div class="kpi"><div class="kpi-rot">Meta da unidade</div><div class="kpi-val">80%</div><div class="kpi-sub">${fmtH(r.meta)} ${anual ? 'no ano' : 'no mês'} (capacidade ${fmtH(r.capacidade)})</div></div>
+      <div class="kpi real"><div class="kpi-rot">Horas realizadas</div><div class="kpi-val">${fmtH(r.realizado)}</div><div class="kpi-sub">${r.nRealizados} atendimento(s) registrado(s)</div></div>
+      <div class="kpi plan"><div class="kpi-rot">Horas planejadas futuras</div><div class="kpi-val">${fmtH(r.planejado)}</div>
+        <div class="kpi-sub">${r.atrasado > 0 ? `+ ${fmtH(r.atrasado)} planejadas em datas passadas sem registro (não somadas)` : 'ainda não realizadas'}</div></div>
+      <div class="kpi"><div class="kpi-rot">Horas restantes p/ a meta</div><div class="kpi-val">${fmtH(r.restanteMeta)}</div>
+        <div class="kpi-sub">${r.restanteMeta === 0 ? 'meta já atingida' : (r.restanteMetaComprometido === 0 ? 'o planejado já cobre a meta' : `mesmo com o planejado, faltam ${fmtH(r.restanteMetaComprometido)}`)}</div></div>
+      <div class="kpi"><div class="kpi-rot">Deslocamento</div><div class="kpi-val">${fmtH(r.deslocRealizado)}</div><div class="kpi-sub">${r.deslocPlanejado > 0 ? `+ ${fmtH(r.deslocPlanejado)} planejadas · ` : ''}fora da ocupação</div></div>
+      <div class="kpi ${pend > 0 ? 'alerta' : ''}"><div class="kpi-rot">Banco de horas pendente</div><div class="kpi-val">${fmtH(pend)}</div>
+        <div class="kpi-sub">${anual ? 'no ano' : 'no mês'}: ${fmtH(gerado)} geradas · ${fmtH(comp)} compensadas · acumulado ${fmtH(acum.saldo)}</div></div>`;
+  }
+
+  function itensAnuais() {
+    const a = D.resumoAno(atend, ano, hoje);
+    return { a, itens: a.meses.map(m => {
+      const futuro = m.status === 'futuro';
+      const pct = futuro ? m.ocupComprometida : m.ocupRealizada;
+      return { rotulo: MES_CURTO[m.mes - 1], realizado: m.realizado, planejado: m.planejado, tom: m.status,
+        sub: `${Math.round(pct)}%`, subCor: m.status === 'encerrado' ? (m.atingiuMeta ? COR.realizado : COR.meta) : COR.muted };
+    }) };
+  }
+  const REFS_ANUAL = [{ valor: D.CAPACIDADE_MENSAL, rotulo: '144h', cor: COR.capacidade }, { valor: D.META_MENSAL_HORAS, rotulo: '115,2h', cor: COR.meta }];
+
+  function renderGraficos(p) {
+    const { a, itens } = itensAnuais();
+    $('t-anual').textContent = `Evolução anual — ${ano}`;
+    $('g-anual').innerHTML = barrasEmpilhadasSVG({ itens, refs: REFS_ANUAL, largura: 900, altura: 300, aria: `Horas por mês em ${ano}` })
+      + `<div class="nota" style="margin-top:8px"><b>${a.mesesNaMeta} de ${a.mesesEncerrados}</b> mês(es) encerrado(s) atingiram a meta de 80%`
+      + (a.ocupMesesEncerrados != null ? ` · ocupação nos meses encerrados: <b>${fmtPct(a.ocupMesesEncerrados)}</b>` : '') + '</div>';
+
+    const sem = visao === 'mensal';
+    $('card-semanal').classList.toggle('hidden', !sem);
+    if (sem) {
+      $('t-semanal').textContent = `Ocupação semanal — ${MONTH_NAMES[mes - 1]}/${ano}`;
+      const semanas = D.porSemana(atend, ano, mes);
+      $('g-semanal').innerHTML = barrasEmpilhadasSVG({
+        itens: semanas.map(s => ({ rotulo: `Sem ${s.n}`, sub: `${Number(s.inicio.slice(8))}–${Number(s.fim.slice(8))}`, realizado: s.realizado, planejado: s.planejado })),
+        refs: [{ valor: 36, rotulo: '36h', cor: COR.capacidade }, { valor: 28.8, rotulo: '28,8h', cor: COR.meta }],
+        largura: 900, altura: 280, aria: `Horas por semana em ${MONTH_NAMES[mes - 1]} de ${ano}` });
+    }
+
+    const mods = D.porModalidade(atend, p.ini, p.fim);
+    $('t-modal').textContent = `Atendimentos por modalidade — ${visao === 'anual' ? ano : MONTH_NAMES[mes - 1] + '/' + ano}`;
+    const totalMod = mods.reduce((s, m) => s + m.horas, 0);
+    $('g-modal').innerHTML = totalMod === 0 && mods.every(m => m.planejadas === 0)
+      ? '<div class="vazio">Sem atendimentos neste período.</div>'
+      : barrasHorizontaisHTML({ aria: 'Horas realizadas por modalidade', itens: mods.map(m => ({ rotulo: m.rotulo, horas: m.horas, pct: m.pct,
+          extra: `${m.atendimentos} atendimento(s) realizado(s)` + (m.planejadas > 0 ? ` · ${fmtH(m.planejadas)} planejadas` : '') })) })
+        + `<div class="nota" style="margin-top:10px">Percentual sobre as horas realizadas (${fmtH(totalMod)}). Treinamentos: só as suas horas como instrutor.</div>`;
+
+    // deslocamento: mês + ano e evolução mensal
+    const rMes = D.resumoMes(atend, ano, mes, hoje), rAno = D.resumoAno(atend, ano, hoje).total;
+    const dMeses = D.resumoAno(atend, ano, hoje).meses;
+    const alertas = D.diasAcimaDoLimite(atend, `${ano}-01-01`, `${ano}-12-31`);
+    $('g-desloc').innerHTML = `
+      <div class="mini"><div><b>${fmtH(rMes.deslocRealizado)}</b><span>No mês</span></div><div><b>${fmtH(rAno.deslocRealizado)}</b><span>No ano</span></div>
+        <div><b>${rAno.deslocamentosRealizados}</b><span>Realizados</span></div><div><b>${rAno.deslocamentosPlanejados}</b><span>Planejados</span></div></div>`
+      + barrasEmpilhadasSVG({ itens: dMeses.map(m => ({ rotulo: MES_CURTO[m.mes - 1], realizado: m.deslocRealizado, planejado: m.deslocPlanejado, tom: m.status })),
+          largura: 520, altura: 210, fonte: 10, cores: { realizado: COR.deslocamento, planejado: '#94a3b8' }, aria: `Deslocamento mensal em ${ano}` })
+      + `<div class="nota" style="margin-top:6px">Horas de deslocamento por mês (cinza-escuro = realizado, claro = planejado). Não compõem a ocupação.`
+      + (alertas.length ? ` <b class="pend">Atenção:</b> ${alertas.length} dia(s) com mais de 2h de deslocamento lançadas (${alertas.slice(0, 3).map(x => fmtDateBR(x.dataISO)).join(', ')}${alertas.length > 3 ? '…' : ''}) — confira os registros.` : '') + '</div>';
+  }
+
+  function renderBanco() {
+    const b = D.bancoMensal(atend, compensacoes, ano, hoje), acum = D.bancoAcumulado(atend, compensacoes);
+    const temDados = b.gerado > 0 || b.compensado > 0 || acum.gerado > 0;
+    $('banco').innerHTML = `
+      <div class="mini"><div><b>${fmtH(b.gerado)}</b><span>Geradas em ${ano}</span></div><div><b>${fmtH(b.compensado)}</b><span>Compensadas em ${ano}</span></div>
+        <div><b class="${b.pendente > 0 ? 'pend' : ''}">${fmtH(b.pendente)}</b><span>Pendente (soma dos meses)</span></div><div><b>${fmtH(acum.saldo)}</b><span>Saldo acumulado (todo o histórico)</span></div></div>
+      ${temDados ? '' : '<div class="nota" style="margin-bottom:8px">Nenhum deslocamento ou compensação registrado ainda.</div>'}
+      <div class="tabela-wrap"><table class="dt"><thead><tr><th>Mês</th><th>Situação</th><th class="n">Geradas</th><th class="n">Compensadas</th><th class="n">Saldo do mês</th><th>Observação</th></tr></thead><tbody>
+      ${b.meses.map(m => `<tr><td>${MONTH_NAMES[m.mes - 1]}</td><td><span class="tag ${m.status}">${m.status === 'encerrado' ? 'Encerrado' : (m.status === 'atual' ? 'Em curso' : 'Futuro')}</span></td>
+        <td class="n">${fmtH(m.gerado)}</td><td class="n">${fmtH(m.compensado)}</td><td class="n ${m.pendente > 0 ? 'pend' : ''}">${fmtH(m.saldo)}</td>
+        <td>${m.pendenciaEmMesEncerrado ? '<span class="pend">Pendência em mês encerrado — preservada, sem baixa automática</span>' : (m.pendente > 0 ? 'A compensar neste mês' : (m.excedenteCompensado > 0 ? 'Compensação acima do gerado no mês (pode quitar mês anterior)' : ''))}</td></tr>`).join('')}
+      </tbody></table></div>
+      <div class="nota" style="margin-top:8px">Regras da unidade: lançamento adicional de até 2h por dia e compensação dentro do próprio mês. O sistema <b>não</b> zera nem transporta saldo automaticamente; as pendências ficam sinalizadas. O banco considera apenas o deslocamento de visitas de assessoria; o registro de compensação não indica de qual mês vem a hora compensada, por isso o saldo do mês é gerado − compensado no próprio mês.</div>`;
+  }
+
+  function renderHistorico(p) {
+    const modSel = $('h-mod').value, estSel = $('h-est').value, busca = $('h-busca').value.trim().toLowerCase();
+    const linhas = D.noPeriodo(atend, p.ini, p.fim)
+      .filter(a => (!modSel || a.modalidade === modSel) && (!estSel || a.estado === estSel)
+        && (!busca || `${a.empresa} ${a.atendimento}`.toLowerCase().includes(busca)));
+    if (!linhas.length) { $('historico').innerHTML = '<div class="vazio">Nenhum atendimento encontrado para este período e filtros.</div>'; return; }
+    const LIM = 500, mostrar = linhas.slice(0, LIM);
+    const totReal = D.arred(linhas.filter(a => a.estado === 'realizado').reduce((s, a) => s + a.horas, 0));
+    const totPlan = D.arred(linhas.filter(a => a.estado === 'planejado').reduce((s, a) => s + a.horas, 0));
+    const totDesl = D.arred(linhas.reduce((s, a) => s + a.deslocamento, 0));
+    $('historico').innerHTML = `<table class="dt"><thead><tr><th>Data</th><th>Empresa</th><th>Modalidade</th><th>Atendimento</th><th class="n">Hs realizadas</th><th class="n">Hs planejadas</th><th class="n">Deslocamento</th><th>Status</th></tr></thead><tbody>
+      ${mostrar.map(a => `<tr><td>${fmtDateBR(a.dataISO)}</td><td>${esc(a.empresa)}</td><td>${esc(D.modalidadeRotulo(a.modalidade))}</td><td>${esc(a.atendimento)}</td>
+        <td class="n">${a.estado === 'realizado' ? fmtH(a.horas) : '—'}</td>
+        <td class="n">${a.estado === 'realizado' ? (a.horasPlanejadas > 0 ? fmtH(a.horasPlanejadas) : '—') : fmtH(a.horas)}</td>
+        <td class="n">${a.deslocamento > 0 ? fmtH(a.deslocamento) : '—'}</td>
+        <td><span class="tag ${a.estado}">${ST_ROTULO[a.estado]}</span></td></tr>`).join('')}
+      </tbody><tfoot><tr><td colspan="4">Totais (${linhas.length} registro(s))</td><td class="n">${fmtH(totReal)}</td><td class="n">${fmtH(totPlan)}</td><td class="n">${fmtH(totDesl)}</td><td></td></tr></tfoot></table>
+      <div class="nota" style="margin-top:8px">Em linhas realizadas, "Hs planejadas" mostra o que havia sido planejado (informativo, não somado). O total planejado soma só o que ainda está por realizar.${linhas.length > LIM ? ` Exibindo os primeiros ${LIM} de ${linhas.length}.` : ''}</div>`;
+  }
+
+  function render() {
+    const p = periodo();
+    $('f-mes-wrap').classList.toggle('hidden', visao === 'anual');
+    $('v-mensal').setAttribute('aria-pressed', visao === 'mensal'); $('v-anual').setAttribute('aria-pressed', visao === 'anual');
+    $('t-hist').textContent = `Histórico dos atendimentos — ${visao === 'anual' ? ano : MONTH_NAMES[mes - 1] + '/' + ano}`;
+    renderKpis(p); renderGraficos(p); renderBanco(); renderHistorico(p);
+  }
+
+  // ---------- relatórios impressos ----------
+  const unidade = () => $('f-unidade').value.trim();
+  const emissao = () => { const d = new Date(); const z = (n) => String(n).padStart(2, '0'); return `${z(d.getDate())}/${z(d.getMonth() + 1)}/${d.getFullYear()} ${z(d.getHours())}:${z(d.getMinutes())}`; };
+  const cabecalho = (titulo, periodoTxt) => `
+    <div class="rel-head"><img src="assets/logo-senai.png" alt="SENAI">
+      <div class="rel-titulo"><h1>${titulo}</h1><div>Painel de Assessorias · indicadores individuais de ocupação</div></div>
+      <div class="rel-meta"><div><b>Consultor:</b> ${esc(nomeConsultor)}</div><div><b>Unidade:</b> ${esc(unidade() || '—')}</div></div>
+      <div class="rel-meta"><div class="rel-periodo">${periodoTxt}</div></div></div>`;
+  const kpiRel = (rot, val, sub, cls = '') => `<div class="rel-kpi ${cls}"><div class="r">${rot}</div><div class="v">${val}</div><div class="s">${sub}</div></div>`;
+  const tabelaAtend = (lista, max) => {
+    const top = lista.slice(0, max), resto = lista.slice(max);
+    const restoH = D.arred(resto.reduce((s, x) => s + x.horas, 0));
+    return `<table class="rt"><colgroup><col style="width:26%"><col style="width:31%"><col style="width:16%"><col style="width:8%"><col style="width:19%"></colgroup><thead><tr><th>Empresa</th><th>Atendimento</th><th>Modal.</th><th class="n">Reg.</th><th class="n">Horas</th></tr></thead><tbody>
+      ${top.map(x => `<tr><td>${esc(x.empresa)}</td><td>${esc(x.atendimento)}</td><td>${esc(D.modalidadeRotulo(x.modalidade))}</td><td class="n">${x.registros}</td><td class="n">${dec(x.horas)}h</td></tr>`).join('')}
+      ${resto.length ? `<tr><td colspan="3">+ ${resto.length} outro(s) atendimento(s)</td><td class="n">${resto.reduce((s, x) => s + x.registros, 0)}</td><td class="n">${dec(restoH)}h</td></tr>` : ''}
+      ${lista.length ? '' : '<tr><td colspan="5">Nenhum atendimento realizado no período.</td></tr>'}
+      </tbody><tfoot><tr><td colspan="3">Total realizado</td><td class="n">${lista.reduce((s, x) => s + x.registros, 0)}</td><td class="n">${dec(lista.reduce((s, x) => s + x.horas, 0))}h</td></tr></tfoot></table>`;
+  };
+  const legendaRel = `<div class="legenda"><span><i style="background:#2e7d32"></i>Realizado</span><span><i style="background:#2f75b5"></i>Planejado futuro</span><span><i class="tr" style="border-color:#64748b"></i>Capacidade</span><span><i class="tr" style="border-color:#b45309"></i>Meta 80%</span></div>`;
+
+  function relatorioMensal() {
+    const ini = D.inicioDoMes(ano, mes), fim = D.fimDoMes(ano, mes), rotulo = `${MONTH_NAMES[mes - 1]}/${ano}`;
+    const r = D.resumoMes(atend, ano, mes, hoje), mods = D.porModalidade(atend, ini, fim);
+    const bm = D.bancoMensal(atend, compensacoes, ano, hoje).meses[mes - 1];
+    const semanas = D.porSemana(atend, ano, mes), lista = D.resumoPorAtendimento(atend, ini, fim);
+    const frases = D.resumoTextoMensal({ rotuloMes: rotulo.toLowerCase(), r, modalidades: mods, banco: bm });
+    return `<div class="rel">${cabecalho('Relatório Mensal de Atividades', rotulo)}
+      <div class="rel-kpis" style="grid-template-columns:1.25fr 1.25fr 1fr 1fr 1fr 1fr">
+        ${kpiRel('Ocupação realizada', fmtPct(r.ocupRealizada), `${dec(r.realizado)}h de ${dec(r.capacidade)}h`, 'dest ' + (r.atingiuMeta ? 'g' : 'a'))}
+        ${kpiRel('Ocupação comprometida', fmtPct(r.ocupComprometida), 'realizado + planejado', 'dest b')}
+        ${kpiRel('Meta da unidade', '80%', `${dec(r.meta)}h no mês`)}
+        ${kpiRel('Horas realizadas', dec(r.realizado) + 'h', `${r.nRealizados} atendimento(s)`, 'g')}
+        ${kpiRel('Horas planejadas', dec(r.planejado) + 'h', 'futuras, não realizadas', 'b')}
+        ${kpiRel('Deslocamento', dec(r.deslocRealizado) + 'h', 'fora da ocupação')}</div>
+      <div class="rel-row" style="grid-template-columns:1.25fr 1fr;flex:0 0 72mm">
+        <div class="rel-box"><h2>Ocupação semanal (horas)</h2>${legendaRel}<div class="graf">${barrasEmpilhadasSVG({
+          itens: semanas.map(s => ({ rotulo: `Sem ${s.n}`, sub: `${Number(s.inicio.slice(8))}–${Number(s.fim.slice(8))}`, realizado: s.realizado, planejado: s.planejado })),
+          refs: [{ valor: 36, rotulo: '36h', cor: COR.capacidade }, { valor: 28.8, rotulo: '28,8h', cor: COR.meta }], largura: 560, altura: 215, fonte: 11, aria: 'Ocupação semanal' })}</div></div>
+        <div class="rel-box"><h2>Distribuição por modalidade (horas realizadas)</h2><div class="graf" style="align-items:flex-start;padding-top:2mm">${
+          barrasHorizontaisHTML({ aria: 'Horas por modalidade', itens: mods.map(m => ({ rotulo: m.rotulo, horas: m.horas, pct: m.pct, extra: `${m.atendimentos} atendimento(s)` + (m.planejadas > 0 ? ` · ${dec(m.planejadas)}h planejadas` : '') })) })}</div></div></div>
+      <div class="rel-row" style="grid-template-columns:1fr 1.15fr;flex:1 1 auto">
+        <div class="rel-box"><h2>Resumo do período</h2><ul>${frases.map(f => `<li>${esc(f)}</li>`).join('')}</ul>
+          <div class="rel-banco"><div><b>${dec(bm.gerado)}h</b><span>Geradas</span></div><div><b>${dec(bm.compensado)}h</b><span>Compensadas</span></div><div><b${bm.pendente > 0 ? ' style="color:#b42318"' : ''}>${dec(bm.saldo)}h</b><span>Saldo do mês</span></div></div></div>
+        <div class="rel-box"><h2>Atendimentos realizados no mês</h2>${tabelaAtend(lista, 7)}</div></div>
+      <div class="rel-foot"><span>Emitido em ${emissao()}</span><span>Período de referência: ${fmtDateBR(ini)} a ${fmtDateBR(fim)}</span><span>Capacidade 144h/mês · meta 80% (115,2h) · deslocamento e compensação não compõem a ocupação</span></div></div>`;
+  }
+
+  function relatorioAnual() {
+    const a = D.resumoAno(atend, ano, hoje), t = a.total, mods = D.porModalidade(atend, `${ano}-01-01`, `${ano}-12-31`);
+    const bn = D.bancoMensal(atend, compensacoes, ano, hoje), lista = D.resumoPorAtendimento(atend, `${ano}-01-01`, `${ano}-12-31`);
+    const frases = D.resumoTextoAnual({ ano, a, modalidades: mods, banco: bn });
+    const { itens } = itensAnuais();
+    return `<div class="rel">${cabecalho('Relatório Anual de Atividades', String(ano))}
+      <div class="rel-kpis" style="grid-template-columns:repeat(7,1fr)">
+        ${kpiRel('Capacidade anual', dec(t.capacidade) + 'h', '12 × 144h')}
+        ${kpiRel('Meta anual (80%)', dec(t.meta) + 'h', '12 × 115,2h', 'a')}
+        ${kpiRel('Horas realizadas', dec(t.realizado) + 'h', `${t.nRealizados} atendimento(s)`, 'g')}
+        ${kpiRel('Ocupação anual', fmtPct(t.ocupRealizada), a.ocupMesesEncerrados != null ? `meses encerrados: ${fmtPct(a.ocupMesesEncerrados)}` : 'sem mês encerrado', 'dest ' + (t.atingiuMeta ? 'g' : ''))}
+        ${kpiRel('Horas planejadas', dec(t.planejado) + 'h', `comprometida ${fmtPct(t.ocupComprometida)}`, 'b')}
+        ${kpiRel('Deslocamento anual', dec(t.deslocRealizado) + 'h', 'fora da ocupação')}
+        ${kpiRel('Banco de horas', dec(bn.pendente) + 'h', `${dec(bn.gerado)}h ger. · ${dec(bn.compensado)}h comp.`, bn.pendente > 0 ? 'a' : '')}</div>
+      <div class="rel-row" style="grid-template-columns:1.7fr 1fr;flex:0 0 66mm">
+        <div class="rel-box"><h2>Evolução de janeiro a dezembro (horas)</h2>${legendaRel}<div class="graf">${barrasEmpilhadasSVG({ itens, refs: REFS_ANUAL, largura: 700, altura: 230, fonte: 11, aria: 'Evolução anual' })}</div></div>
+        <div class="rel-box"><h2>Horas por modalidade (realizadas)</h2>${barrasHorizontaisHTML({ aria: 'Horas por modalidade', itens: mods.map(m => ({ rotulo: m.rotulo, horas: m.horas, pct: m.pct, extra: `${m.atendimentos} atendimento(s)` })) })}
+          <div style="margin-top:auto;border-top:.3mm solid #d9e2ec;padding-top:1.6mm"><b style="font-size:13pt;color:#17365d">${a.mesesNaMeta} de ${a.mesesEncerrados}</b> <span style="font-size:7.6pt;color:#64748b">meses encerrados atingiram a meta de 80%</span></div></div></div>
+      <div class="rel-row" style="grid-template-columns:1fr 1fr 1.05fr;flex:1 1 auto">
+        <div class="rel-box"><h2>Resumo do ano</h2><ul>${frases.map(f => `<li>${esc(f)}</li>`).join('')}</ul></div>
+        <div class="rel-box"><h2>Banco de horas por mês</h2><table class="rt compacta"><colgroup><col style="width:28%"><col style="width:24%"><col style="width:24%"><col style="width:24%"></colgroup><thead><tr><th>Mês</th><th class="n">Ger.</th><th class="n">Comp.</th><th class="n">Saldo</th></tr></thead><tbody>
+          ${bn.meses.map(m => `<tr><td>${MES_CURTO[m.mes - 1]}${m.status === 'futuro' ? ' ·' : ''}</td><td class="n">${dec(m.gerado)}</td><td class="n">${dec(m.compensado)}</td><td class="n"${m.pendenciaEmMesEncerrado ? ' style="color:#b42318;font-weight:800"' : ''}>${dec(m.saldo)}</td></tr>`).join('')}
+          </tbody></table></div>
+        <div class="rel-box"><h2>Principais atendimentos do ano</h2>${tabelaAtend(lista, 5)}</div></div>
+      <div class="rel-foot"><span>Emitido em ${emissao()}</span><span>Período de referência: ${fmtDateBR(`${ano}-01-01`)} a ${fmtDateBR(`${ano}-12-31`)}</span><span>Meses em curso/futuros são previsão · deslocamento e compensação não compõem a ocupação</span></div></div>`;
+  }
+
+  function prepararRelatorio(tipo) { $('relatorio').innerHTML = tipo === 'anual' ? relatorioAnual() : relatorioMensal(); }
+  function imprimir(tipo) {
+    prepararRelatorio(tipo);
+    const limpar = () => { $('relatorio').innerHTML = ''; window.removeEventListener('afterprint', limpar); };
+    window.addEventListener('afterprint', limpar);
+    window.print();
+  }
+
+  // ---------- filtros / inicialização ----------
+  function montarFiltros() {
+    const anosDados = atend.map(a => Number(a.dataISO.slice(0, 4)));
+    const atual = Number(hoje.slice(0, 4));
+    const min = Math.min(atual - 1, ...anosDados), max = Math.max(atual + 1, ...anosDados);
+    $('f-ano').innerHTML = Array.from({ length: max - min + 1 }, (_, i) => min + i).map(y => `<option value="${y}">${y}</option>`).join('');
+    $('f-mes').innerHTML = MONTH_NAMES.map((m, i) => `<option value="${i + 1}">${m}</option>`).join('');
+    $('h-mod').innerHTML = '<option value="">Todas</option>' + D.MODALIDADES.map(m => `<option value="${m.id}">${m.rotulo}</option>`).join('');
+    if (ano < min || ano > max) ano = atual;
+    $('f-ano').value = ano; $('f-mes').value = mes;
+  }
+
+  $('f-ano').addEventListener('change', () => { ano = Number($('f-ano').value); render(); });
+  $('f-mes').addEventListener('change', () => { mes = Number($('f-mes').value); render(); });
+  $('v-mensal').addEventListener('click', () => { visao = 'mensal'; render(); });
+  $('v-anual').addEventListener('click', () => { visao = 'anual'; render(); });
+  ['h-mod', 'h-est'].forEach(id => $(id).addEventListener('change', () => renderHistorico(periodo())));
+  $('h-busca').addEventListener('input', () => renderHistorico(periodo()));
+  $('btn-rel-mensal').addEventListener('click', () => imprimir('mensal'));
+  $('btn-rel-anual').addEventListener('click', () => imprimir('anual'));
+  $('f-unidade').addEventListener('input', () => { try { localStorage.setItem('meuDashboardUnidade', $('f-unidade').value); } catch (e) {} });
+
+  (async () => {
+    session = await requireSession();
+    if (!session) return;
+    try { $('f-unidade').value = localStorage.getItem('meuDashboardUnidade') || ''; } catch (e) {}
+    const { data: perfil } = await sb.from('profiles').select('nome,email').eq('id', session.user.id).maybeSingle();
+    nomeConsultor = (perfil && (perfil.nome || perfil.email)) || session.user.email;
+    $('user-line').textContent = `${nomeConsultor} · ${session.user.email}`;
+    try { await carregar(); }
+    catch (e) { $('erro').textContent = 'Não foi possível carregar seus indicadores: ' + e.message; $('erro').classList.remove('hidden'); return; }
+    // ?ano= e ?mes= só escolhem o período exibido; nunca escolhem de quem são os dados.
+    const q = new URLSearchParams(location.search);
+    if (/^\d{4}$/.test(q.get('ano') || '')) ano = Number(q.get('ano'));
+    if (/^(?:[1-9]|1[0-2])$/.test(q.get('mes') || '')) mes = Number(q.get('mes'));
+    if (q.get('visao') === 'anual') visao = 'anual';
+    montarFiltros();
+    $('conteudo').classList.remove('hidden');
+    $('btn-rel-mensal').disabled = false; $('btn-rel-anual').disabled = false;
+    render();
+    const rel = q.get('relatorio'); // pré-visualização na tela (e base do teste de PDF)
+    if (rel === 'mensal' || rel === 'anual') { prepararRelatorio(rel); document.body.classList.add('previa-relatorio'); }
+  })();
+</script>
+</body>
+</html>
