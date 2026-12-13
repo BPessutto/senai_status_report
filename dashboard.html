@@ -283,11 +283,26 @@ h1{margin:0;font-size:22px;font-weight:800}
 }
 #print-report{display:none}
 
-.plan-generator-row{display:flex;gap:14px;flex-wrap:wrap;align-items:flex-end;margin-bottom:12px}
+/* Planejamento de visitas: dois momentos visuais distintos — o gerador
+   automático (critérios + "gerar datas") e a configuração/confirmação das
+   visitas selecionadas (equipe, carga, deslocamento, datas, ações). Cada um
+   é uma "sub-seção" com título + subtítulo curto, igual em ambos. */
+.plan-section{border:1px solid var(--border);border-radius:12px;padding:14px;margin-bottom:14px;background:#f4f8fc}
+.plan-section-titulo{display:flex;align-items:center;gap:8px;margin:0 0 4px;font-size:12px;font-weight:800;letter-spacing:.4px;text-transform:uppercase;color:var(--navy)}
+.plan-section-titulo::before{content:'';width:3px;height:14px;border-radius:2px;background:var(--blue)}
+.plan-section-sub{margin:0 0 12px;font-size:12px;color:var(--muted);line-height:1.4}
+.plan-generator-row{display:flex;gap:14px;flex-wrap:wrap;align-items:flex-end}
 .plan-generator-actions{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;padding-bottom:14px;border-bottom:1px dashed var(--border)}
+.plan-generator-btn-wrap{display:flex}
+.plan-generator-btn-wrap .btn{white-space:nowrap}
 .plan-weekdays{display:flex;gap:8px;flex-wrap:wrap}
 .plan-weekdays label{display:flex;align-items:center;gap:4px;font-size:11px;font-weight:600;color:var(--text);text-transform:none;cursor:pointer}
 .plan-weekdays input{width:14px;height:14px}
+@media(max-width:640px){
+  .plan-section{padding:10px}
+  .plan-generator-btn-wrap{flex-basis:100%}
+  .plan-generator-btn-wrap .btn{flex:1 1 auto;justify-content:center}
+}
 .plan-legend{display:flex;gap:14px;flex-wrap:wrap;font-size:11px;color:var(--muted);margin-bottom:10px}
 .plan-legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:middle}
 .plan-legend i.dot-planejada{background:#dbeafe}
@@ -594,7 +609,9 @@ h1{margin:0;font-size:22px;font-weight:800}
 
   <div class="card no-print" id="plan-card">
     <div class="card-title">Planejamento de visitas</div>
-    <div id="plan-generator" class="hidden">
+    <div id="plan-generator" class="plan-section plan-section-gerador hidden">
+      <h3 class="plan-section-titulo">Gerador automático de visitas</h3>
+      <p class="plan-section-sub">Defina os critérios e gere automaticamente as datas sugeridas.</p>
       <div class="plan-generator-row">
         <div class="field">
           <label>Dias da semana</label>
@@ -616,13 +633,17 @@ h1{margin:0;font-size:22px;font-weight:800}
           <input type="number" id="plan-horas" value="8" min="0.5" step="0.5">
         </div>
         <div class="field">
-          <label for="plan-deslocamento" title="Horas de deslocamento previstas, fora da carga horária da assessoria — vão pro banco de horas">Deslocamento por visita (opcional, até 2h)</label>
+          <label for="plan-deslocamento" title="Horas de deslocamento previstas, fora da carga horária da assessoria — vão pro banco de horas. Aplicado a todas as datas geradas automaticamente nesta operação.">Deslocamento padrão para geração (opcional, até 2h)</label>
           <input type="number" id="plan-deslocamento" min="0" max="2" step="0.5" placeholder="0">
         </div>
-        <button type="button" class="btn btn-primary" id="btn-gerar-datas">Gerar datas até completar a carga horária</button>
+        <div class="plan-generator-btn-wrap">
+          <button type="button" class="btn btn-primary" id="btn-gerar-datas">Gerar datas até completar a carga horária</button>
+        </div>
       </div>
     </div>
-    <div id="plan-composer" class="plan-composer hidden">
+    <div id="plan-composer" class="plan-composer plan-section plan-section-config hidden">
+      <h3 class="plan-section-titulo">Configuração das visitas</h3>
+      <p class="plan-section-sub">Revise a equipe e confirme as datas selecionadas.</p>
       <div class="plan-blocos">
         <section class="plan-bloco plan-bloco-config">
           <h4 class="plan-bloco-titulo">Configuração da visita</h4>
@@ -632,7 +653,7 @@ h1{margin:0;font-size:22px;font-weight:800}
               <input type="number" id="plan-sel-horas" value="8" min="0.5" step="0.5">
             </div>
             <div class="field">
-              <label for="plan-sel-desloc" title="Horas de deslocamento previstas, fora da carga horária da assessoria — vão pro banco de horas">Deslocamento (opcional, até 2h)</label>
+              <label for="plan-sel-desloc" title="Horas de deslocamento previstas, fora da carga horária da assessoria — vão pro banco de horas. Aplicado às datas marcadas em 'Datas selecionadas' ao confirmar.">Deslocamento das visitas selecionadas (opcional, até 2h)</label>
               <input type="number" id="plan-sel-desloc" min="0" max="2" step="0.5" placeholder="0">
             </div>
           </div>
