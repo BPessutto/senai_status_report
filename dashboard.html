@@ -344,6 +344,12 @@ h1{margin:0;font-size:22px;font-weight:800}
 .plan-bloco{flex:1 1 280px;min-width:0;background:#fff;border:1px solid var(--border);border-radius:10px;padding:12px 14px}
 .plan-bloco-config{flex:1 1 240px}
 .plan-bloco-equipe{flex:1.6 1 360px}
+/* Gerador automático: critérios (mais campos) à esquerda, consultores da
+   geração (compacto) à direita — mesmo padrão box-in-box do composer. Sem
+   equipe vinculada a 2ª seção fica oculta e a 1ª ocupa a linha toda sozinha
+   (flex-grow cuida disso, sem precisar de regra extra). */
+.plan-bloco-criterios{flex:1.6 1 360px}
+.plan-bloco-gerador-equipe{flex:1 1 240px}
 .plan-config-campos{margin-top:0}
 /* Com equipe, a configuração (só deslocamento) vira uma faixa compacta e a equipe ocupa a linha de baixo — sem buraco ao lado da lista de consultores. */
 .plan-blocos:has(#plan-equipe-wrap:not(.hidden)) .plan-bloco-config,.plan-blocos:has(#plan-equipe-wrap:not(.hidden)) .plan-bloco-equipe{flex:1 1 100%}
@@ -612,33 +618,47 @@ h1{margin:0;font-size:22px;font-weight:800}
     <div id="plan-generator" class="plan-section plan-section-gerador hidden">
       <h3 class="plan-section-titulo">Gerador automático de visitas</h3>
       <p class="plan-section-sub">Defina os critérios e gere automaticamente as datas sugeridas.</p>
-      <div class="plan-generator-row">
-        <div class="field">
-          <label>Dias da semana</label>
-          <div class="plan-weekdays">
-            <label><input type="checkbox" class="plan-weekday" value="1">Seg</label>
-            <label><input type="checkbox" class="plan-weekday" value="2">Ter</label>
-            <label><input type="checkbox" class="plan-weekday" value="3">Qua</label>
-            <label><input type="checkbox" class="plan-weekday" value="4">Qui</label>
-            <label><input type="checkbox" class="plan-weekday" value="5">Sex</label>
-            <label><input type="checkbox" class="plan-weekday" value="6">Sáb</label>
+      <div class="plan-blocos">
+        <section class="plan-bloco plan-bloco-criterios">
+          <h4 class="plan-bloco-titulo">Critérios de geração</h4>
+          <div class="plan-generator-row">
+            <div class="field">
+              <label>Dias da semana</label>
+              <div class="plan-weekdays">
+                <label><input type="checkbox" class="plan-weekday" value="1">Seg</label>
+                <label><input type="checkbox" class="plan-weekday" value="2">Ter</label>
+                <label><input type="checkbox" class="plan-weekday" value="3">Qua</label>
+                <label><input type="checkbox" class="plan-weekday" value="4">Qui</label>
+                <label><input type="checkbox" class="plan-weekday" value="5">Sex</label>
+                <label><input type="checkbox" class="plan-weekday" value="6">Sáb</label>
+              </div>
+            </div>
+            <div class="field">
+              <label for="plan-inicio">A partir de</label>
+              <input type="date" id="plan-inicio">
+            </div>
+            <div class="field">
+              <label for="plan-data-limite" title="A geração nunca cria datas depois deste dia">Data limite</label>
+              <input type="date" id="plan-data-limite">
+            </div>
+            <div class="field" id="plan-gerador-horas-wrap">
+              <label for="plan-horas">Horas por visita</label>
+              <input type="number" id="plan-horas" value="8" min="0.5" step="0.5">
+            </div>
+            <div class="field">
+              <label for="plan-deslocamento" title="Horas de deslocamento previstas, fora da carga horária da assessoria — vão pro banco de horas. Aplicado a todas as datas geradas automaticamente nesta operação.">Deslocamento padrão para geração (opcional, até 2h)</label>
+              <input type="number" id="plan-deslocamento" min="0" max="2" step="0.5" placeholder="0">
+            </div>
+            <div class="plan-generator-btn-wrap">
+              <button type="button" class="btn btn-primary" id="btn-gerar-datas">Gerar datas até completar a carga horária</button>
+            </div>
           </div>
-        </div>
-        <div class="field">
-          <label for="plan-inicio">A partir de</label>
-          <input type="date" id="plan-inicio">
-        </div>
-        <div class="field">
-          <label for="plan-horas">Horas por visita</label>
-          <input type="number" id="plan-horas" value="8" min="0.5" step="0.5">
-        </div>
-        <div class="field">
-          <label for="plan-deslocamento" title="Horas de deslocamento previstas, fora da carga horária da assessoria — vão pro banco de horas. Aplicado a todas as datas geradas automaticamente nesta operação.">Deslocamento padrão para geração (opcional, até 2h)</label>
-          <input type="number" id="plan-deslocamento" min="0" max="2" step="0.5" placeholder="0">
-        </div>
-        <div class="plan-generator-btn-wrap">
-          <button type="button" class="btn btn-primary" id="btn-gerar-datas">Gerar datas até completar a carga horária</button>
-        </div>
+        </section>
+        <section class="plan-bloco plan-bloco-gerador-equipe hidden" id="plan-gerador-equipe-wrap">
+          <h4 class="plan-bloco-titulo">Consultores da geração</h4>
+          <div id="plan-gerador-equipe-lista"></div>
+          <div id="plan-gerador-equipe-total"></div>
+        </section>
       </div>
     </div>
     <div id="plan-composer" class="plan-composer plan-section plan-section-config hidden">
@@ -1758,23 +1778,48 @@ function tooltipEntradaPlanejada(entrada){
 
 // Monta os controles do planejamento (equipe + horas). A etapa nunca é escolhida: a previsão distribui as visitas planejadas pelas etapas em aberto. Roda uma vez no boot —
 // não a cada renderPlanejamento(), senão apagaria o que o consultor digitou.
+// Monta a lista de equipe em DOIS lugares — Configuração das Visitas
+// (canônico, lido por lerEquipePlanejamento()) e o espelho compacto dentro
+// do Gerador Automático — mas sempre a partir das MESMAS opções e mantendo
+// os dois conjuntos de inputs sincronizados em tempo real. Não existe um
+// segundo estado de equipe: o gerador só reflete/edita o mesmo estado.
 function renderComposerPlanejamento(){
   const opcoes = participantesOptions();
   const comEquipe = opcoes.length > 1;
   document.getElementById('plan-equipe-wrap').classList.toggle('hidden', !comEquipe);
   document.getElementById('plan-single-horas-wrap').classList.toggle('hidden', comEquipe);
-  const lista = document.getElementById('plan-equipe-lista');
-  lista.innerHTML = comEquipe ? opcoes.map(o => `
+  document.getElementById('plan-gerador-equipe-wrap').classList.toggle('hidden', !comEquipe);
+  document.getElementById('plan-gerador-horas-wrap').classList.toggle('hidden', comEquipe);
+
+  const linhaHtml = (o, sufixo) => `
       <div class="plan-equipe-linha">
-        <label class="plan-eq-nome"><input type="checkbox" data-eq-check data-eq-id="${escapeAttr(o.id)}" checked><span title="${escapeAttr(o.nome)}">${escapeHtml(o.nome)}</span></label>
-        <span class="plan-eq-horas"><input type="number" min="0.5" step="0.5" value="8" data-eq-horas data-eq-id="${escapeAttr(o.id)}" aria-label="Horas por visita de ${escapeAttr(o.nome)}">h</span>
-      </div>`).join('') : '';
-  lista.querySelectorAll('[data-eq-check]').forEach(chk => chk.addEventListener('change', () => {
-    const h = lista.querySelector(`[data-eq-horas][data-eq-id="${chk.dataset.eqId}"]`);
-    if(h) h.disabled = !chk.checked;
-    atualizarTotalEquipe();
-  }));
-  lista.querySelectorAll('[data-eq-horas]').forEach(inp => inp.addEventListener('input', atualizarTotalEquipe));
+        <label class="plan-eq-nome"><input type="checkbox" data-eq-check${sufixo} data-eq-id="${escapeAttr(o.id)}" checked><span title="${escapeAttr(o.nome)}">${escapeHtml(o.nome)}</span></label>
+        <span class="plan-eq-horas"><input type="number" min="0.5" step="0.5" value="8" data-eq-horas${sufixo} data-eq-id="${escapeAttr(o.id)}" aria-label="Horas por visita de ${escapeAttr(o.nome)}">h</span>
+      </div>`;
+  document.getElementById('plan-equipe-lista').innerHTML = comEquipe ? opcoes.map(o => linhaHtml(o, '')).join('') : '';
+  document.getElementById('plan-gerador-equipe-lista').innerHTML = comEquipe ? opcoes.map(o => linhaHtml(o, '-ger')).join('') : '';
+
+  if(comEquipe){
+    opcoes.forEach(o => {
+      const chk = document.querySelector(`[data-eq-check][data-eq-id="${o.id}"]`);
+      const chkGer = document.querySelector(`[data-eq-check-ger][data-eq-id="${o.id}"]`);
+      const horas = document.querySelector(`[data-eq-horas][data-eq-id="${o.id}"]`);
+      const horasGer = document.querySelector(`[data-eq-horas-ger][data-eq-id="${o.id}"]`);
+      const aplicarCheck = (marcado) => {
+        chk.checked = marcado; chkGer.checked = marcado;
+        horas.disabled = !marcado; horasGer.disabled = !marcado;
+        atualizarTotalEquipe();
+      };
+      chk.addEventListener('change', () => aplicarCheck(chk.checked));
+      chkGer.addEventListener('change', () => aplicarCheck(chkGer.checked));
+      const aplicarHoras = (valor) => {
+        horas.value = valor; horasGer.value = valor;
+        atualizarTotalEquipe();
+      };
+      horas.addEventListener('input', () => aplicarHoras(horas.value));
+      horasGer.addEventListener('input', () => aplicarHoras(horasGer.value));
+    });
+  }
   atualizarTotalEquipe();
 }
 
@@ -1796,17 +1841,26 @@ function lerEquipePlanejamento(){
     });
 }
 
-function atualizarTotalEquipe(){
-  const el = document.getElementById('plan-equipe-total');
-  const equipe = lerEquipePlanejamento();
-  if(!el || !equipe) return;
+// Mesmo HTML de "carga por visita" usado nos dois lugares que mostram a
+// equipe (Configuração das Visitas e Consultores da geração) — só o rótulo
+// muda. Lido sempre a partir da MESMA equipe (lerEquipePlanejamento()).
+function cargaEquipeHtml(equipe, rotulo){
+  if(!equipe.length) return '<div class="plan-carga-vazio">Selecione ao menos um consultor.</div>';
   const total = somaHoras(equipe);
-  el.innerHTML = equipe.length
-    ? `<div class="plan-carga">
-        <div class="plan-carga-valor"><span class="plan-carga-rotulo">Carga por visita</span><strong>${total} h</strong></div>
-        <div class="plan-carga-detalhe">${equipe.map(p => `${escapeHtml(p.nome.split(' ')[0])} ${p.horas}h`).join(' + ')}<small>Cada visita consome ${total}h da carga contratada.</small></div>
-      </div>`
-    : '<div class="plan-carga-vazio">Selecione ao menos um consultor.</div>';
+  return `<div class="plan-carga">
+      <div class="plan-carga-valor"><span class="plan-carga-rotulo">${rotulo}</span><strong>${total} h</strong></div>
+      <div class="plan-carga-detalhe">${equipe.map(p => `${escapeHtml(p.nome.split(' ')[0])} ${p.horas}h`).join(' + ')}<small>Cada visita consome ${total}h da carga contratada.</small></div>
+    </div>`;
+}
+// Atualiza os dois totais (Configuração das Visitas e Consultores da
+// geração) a partir da mesma leitura de equipe — nunca duas contas separadas.
+function atualizarTotalEquipe(){
+  const equipe = lerEquipePlanejamento();
+  if(!equipe) return;
+  const elComposer = document.getElementById('plan-equipe-total');
+  if(elComposer) elComposer.innerHTML = cargaEquipeHtml(equipe, 'Carga por visita');
+  const elGerador = document.getElementById('plan-gerador-equipe-total');
+  if(elGerador) elGerador.innerHTML = cargaEquipeHtml(equipe, 'Carga considerada por visita');
 }
 
 // Texto "Datas selecionadas", estado dos botões e barra de ações sobre datas já planejadas.
@@ -2154,8 +2208,27 @@ function gerarDatasPlanejadas(){
   if(porteFaltando()){ alert('Selecione o porte da empresa (no cabeçalho) antes de gerar o planejamento.'); return; }
   const dias = Array.from(document.querySelectorAll('.plan-weekday:checked')).map(el => Number(el.value));
   if(!dias.length){ alert('Selecione ao menos um dia da semana.'); return; }
+
   const startISO = document.getElementById('plan-inicio').value || todayISO();
-  const horasPorVisita = Number(document.getElementById('plan-horas').value) || 8;
+  const limiteISO = document.getElementById('plan-data-limite').value;
+  if(!limiteISO){ alert('Informe a data limite da geração.'); return; }
+  if(limiteISO < startISO){ alert('A data limite deve ser igual ou posterior à data inicial.'); return; }
+
+  // Equipe da geração: a MESMA leitura usada pela Configuração das Visitas —
+  // o espelho do gerador escreve nos mesmos inputs, então ler aqui é ler o
+  // único estado de equipe que existe. null = assessoria sem consultor
+  // vinculado (só o dono), aí vale o campo "Horas por visita" avulso.
+  const equipe = lerEquipePlanejamento();
+  let horasPorVisita;
+  if(equipe){
+    if(!equipe.length){ alert('Selecione ao menos um consultor da equipe para a geração.'); return; }
+    if(equipe.some(p => !(p.horas > 0))){ alert('Informe as horas de cada consultor selecionado (maior que zero).'); return; }
+    horasPorVisita = somaHoras(equipe);
+  } else {
+    horasPorVisita = Number(document.getElementById('plan-horas').value);
+    if(!Number.isFinite(horasPorVisita) || horasPorVisita <= 0){ alert('Informe um número de horas por visita válido.'); return; }
+  }
+
   const deslocamentoInput = Number(document.getElementById('plan-deslocamento').value);
   const deslocamentoPorVisita = Number.isFinite(deslocamentoInput) && deslocamentoInput > 0 ? Math.min(2, deslocamentoInput) : 0;
   const { totalReal } = computeTotals();
@@ -2173,12 +2246,16 @@ function gerarDatasPlanejadas(){
     ...state.visitasPlanejadas.map(p => p.dataISO),
     ...state.visitas.map(v => v.dataISO)
   ]);
+  const limiteDate = new Date(limiteISO + 'T00:00:00');
   let cursor = new Date(startISO + 'T00:00:00');
   let acumulado = 0;
   let guard = 0;
   let puladasOcupado = 0, puladasCompensacao = 0, puladasFeriado = 0;
   const novas = [];
-  while(acumulado < horasRestantes && guard < 2000){
+  // Pré-simulação: o mesmo laço já monta `novas` e soma `acumulado`, mas só
+  // grava em state.visitasPlanejadas (mais abaixo) se a carga necessária foi
+  // batida dentro do intervalo — nunca um planejamento parcial silencioso.
+  while(acumulado < horasRestantes && guard < 4000 && cursor <= limiteDate){
     guard++;
     const iso = cursor.toISOString().slice(0,10);
     if(dias.includes(cursor.getDay()) && !existentes.has(iso)){
@@ -2192,14 +2269,29 @@ function gerarDatasPlanejadas(){
         existentes.add(iso);
         puladasFeriado++;
       } else {
-        novas.push({ id: makeId(), dataISO: iso, horas: horasPorVisita, deslocamentoHoras: deslocamentoPorVisita || undefined });
+        const entrada = { id: makeId(), dataISO: iso, horas: horasPorVisita, deslocamentoHoras: deslocamentoPorVisita || undefined };
+        // cópia por entrada: editar a equipe de uma data não pode alterar as outras
+        if(equipe) entrada.participantes = equipe.map(p => ({ ...p }));
+        novas.push(entrada);
         existentes.add(iso);
         acumulado += horasPorVisita;
       }
     }
     cursor.setDate(cursor.getDate()+1);
   }
-  if(!novas.length){ alert('Nenhuma data nova foi gerada — verifique os dias da semana escolhidos.'); return; }
+
+  if(acumulado < horasRestantes){
+    const faltante = Math.round((horasRestantes - acumulado) * 100) / 100;
+    alert(
+      `Não foi possível completar a carga horária até ${fmtDateBR(limiteISO)}.\n\n` +
+      `Carga necessária: ${horasRestantes}h\n` +
+      `Carga possível no período: ${acumulado}h\n` +
+      `Carga faltante: ${faltante}h\n\n` +
+      `Revise os dias da semana, horas por visita, consultores selecionados ou a data limite.`
+    );
+    return;
+  }
+
   state.visitasPlanejadas.push(...novas);
   state.visitasPlanejadas.sort((a,b) => a.dataISO.localeCompare(b.dataISO));
   planCalendarBase = null;
@@ -2633,8 +2725,9 @@ function applyPorteGate(){
   document.getElementById('btn-toggle-form').disabled = bloqueado;
   document.getElementById('btn-gerar-datas').disabled = bloqueado;
   ['plan-sel-horas','plan-sel-desloc'].forEach(id => { document.getElementById(id).disabled = bloqueado; });
-  document.querySelectorAll('#plan-equipe-lista input').forEach(el => { el.disabled = bloqueado; });
+  document.querySelectorAll('#plan-equipe-lista input, #plan-gerador-equipe-lista input').forEach(el => { el.disabled = bloqueado; });
   document.getElementById('plan-inicio').disabled = bloqueado;
+  document.getElementById('plan-data-limite').disabled = bloqueado;
   document.getElementById('plan-horas').disabled = bloqueado;
   document.getElementById('plan-deslocamento').disabled = bloqueado;
   document.querySelectorAll('.plan-weekday').forEach(cb => { cb.disabled = bloqueado; });
@@ -2975,6 +3068,14 @@ document.getElementById('plan-next').addEventListener('click', () => {
   renderPlanejamento();
 });
 document.getElementById('btn-gerar-datas').addEventListener('click', gerarDatasPlanejadas);
+// Só uma dica nativa no seletor de data (min/max) — a validação de verdade
+// (limite >= início) é sempre refeita em gerarDatasPlanejadas().
+document.getElementById('plan-inicio').addEventListener('change', (e) => {
+  document.getElementById('plan-data-limite').min = e.target.value;
+});
+document.getElementById('plan-data-limite').addEventListener('change', (e) => {
+  document.getElementById('plan-inicio').max = e.target.value;
+});
 document.getElementById('btn-limpar-plan').addEventListener('click', limparPlanejamento);
 document.getElementById('btn-bulk-horas').addEventListener('click', bulkSetHours);
 document.getElementById('btn-bulk-participantes').addEventListener('click', () => {
