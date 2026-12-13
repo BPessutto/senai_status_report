@@ -75,11 +75,57 @@ await as(A, async()=>{
   expect('concluido_em limpo ao reabrir', (await q(`select concluido_em from treinamentos`)).rows[0].concluido_em===null);
   expect('sem policy de delete em treinamentos',(await q(`delete from treinamentos`)).affectedRows===0);
 });
-// apagar conta do instrutor preserva histórico
-await db.exec(`insert into auth.users values ('00000000-0000-0000-0000-0000000000d1','d@x'); insert into profiles values ('00000000-0000-0000-0000-0000000000d1','d@x','Dani D','consultor');`);
-await as(A, async()=>{ await q(`insert into treinamento_instrutores(treinamento_id,instrutor_id) values ('${tid}','00000000-0000-0000-0000-0000000000d1')`);
-  await q(`insert into treinamento_aulas(treinamento_id,data_iso,instrutor_id,horas_planejadas) values ('${tid}','2027-02-20','00000000-0000-0000-0000-0000000000d1',4)`); });
-try { await db.exec(`delete from auth.users where id='00000000-0000-0000-0000-0000000000d1'`); const r=await q(`select instrutor_id,instrutor_nome from treinamento_aulas where data_iso='2027-02-20'`); expect('apagar conta do instrutor não é bloqueado e preserva nome', r.rows.length===1 && r.rows[0].instrutor_id===null && r.rows[0].instrutor_nome==='Dani D'); } catch(e){ console.log('FALHOU delete user',e.message); bad++; }
+// ---- integridade e preservação de histórico (superuser = quem ignora RLS, ex.: SQL Editor) ----
+const D='00000000-0000-0000-0000-0000000000d1', E='00000000-0000-0000-0000-0000000000e1';
+await db.exec(`insert into auth.users values ('${D}','d@x'),('${E}','e@x'); insert into profiles values ('${D}','d@x','Dani D','consultor'),('${E}','e@x','Edu E','consultor');`);
+await as(A, async()=>{ await q(`insert into treinamento_instrutores(treinamento_id,instrutor_id) values ('${tid}','${D}')`);
+  await q(`insert into treinamento_aulas(treinamento_id,data_iso,instrutor_id,horas_planejadas) values ('${tid}','2027-02-20','${D}',4)`); });
+await expectErr('apagar conta do RESPONSÁVEL é recusado (RESTRICT)',()=>q(`delete from auth.users where id='${A}'`),/foreign key|violates/);
+await expectErr('apagar conta de instrutor vinculado é recusado',()=>q(`delete from auth.users where id='${D}'`),/foreign key|violates/);
+expect('treinamento, vínculos e aulas intactos após tentativas', (await q('select count(*)::int n from treinamentos')).rows[0].n===1 && (await q('select count(*)::int n from treinamento_aulas')).rows[0].n>=2);
+await expectErr('apagar o treinamento (superuser) é recusado enquanto houver histórico',()=>q(`delete from treinamentos where id='${tid}'`),/foreign key|violates/);
+await expectErr('apagar aula REALIZADA (superuser) é recusado pelo trigger',()=>q(`delete from treinamento_aulas where realizada`),/já realizada/);
+expect('conta sem nenhum vínculo/aula pode ser apagada', (await q(`delete from auth.users where id='${E}' returning id`)).rows.length===1);
+// instrutor removido da equipe, mas com aula realizada: conta continua protegida
+await as(A, async()=>{ await q(`delete from treinamento_aulas where instrutor_id='${D}' and not realizada`); });
+await as(A, async()=>{ await q(`insert into treinamento_aulas(treinamento_id,data_iso,instrutor_id,horas_planejadas) values ('${tid}','2027-02-21','${D}',4)`);
+  await q(`update treinamento_aulas set realizada=true,horas_realizadas=4,deslocamento_realizado=0 where instrutor_id='${D}'`);
+  await q(`delete from treinamento_instrutores where instrutor_id='${D}'`); });
+await expectErr('instrutor removido da equipe com aula realizada: conta ainda protegida',()=>q(`delete from auth.users where id='${D}'`),/foreign key|violates/);
+expect('aula realizada do instrutor removido preservada com nome', (await q(`select instrutor_nome from treinamento_aulas where instrutor_id='${D}' and realizada`)).rows[0].instrutor_nome==='Dani D');
+
+// ---- aula realizada é imutável ----
+const real = (await q(`select id from treinamento_aulas where instrutor_id='${D}' and realizada`)).rows[0].id;
+await as(A, async()=>{
+  for (const [nome, set] of [
+    ['horas realizadas', `horas_realizadas=9`], ['deslocamento realizado', `deslocamento_realizado=1`],
+    ['horas planejadas da aula realizada', `horas_planejadas=6`], ['deslocamento planejado da aula realizada', `deslocamento_planejado=1`],
+    ['data da aula realizada', `data_iso='2027-03-01'`], ['carimbo realizada_em', `realizada_em='2020-01-01'`],
+    ['desfazer realização', `realizada=false, horas_realizadas=null, deslocamento_realizado=null`],
+  ]) await expectErr('aula realizada imutável: '+nome,()=>q(`update treinamento_aulas set ${set} where id='${real}'`),/imutável|já realizada/);
+});
+await expectErr('aula realizada imutável também para superuser',()=>q(`update treinamento_aulas set horas_realizadas=9 where id='${real}'`),/imutável/);
+// realizar: carimbo é do servidor (não aceita data forjada)
+await as(A, async()=>{
+  await q(`insert into treinamento_aulas(treinamento_id,data_iso,instrutor_id,horas_planejadas) values ('${tid}','2027-02-25','${A}',2)`);
+  await q(`update treinamento_aulas set realizada=true, horas_realizadas=2, deslocamento_realizado=0, realizada_em='2001-01-01' where data_iso='2027-02-25'`);
+  const r=await q(`select realizada_em > now() - interval '1 minute' as recente from treinamento_aulas where data_iso='2027-02-25'`);
+  expect('realizada_em é carimbado pelo servidor (ignora valor enviado)', r.rows[0].recente===true);
+});
+
+// ---- transferência entre treinamentos e de propriedade ----
+let tid2; await as(A, async()=>{ tid2=(await q(`insert into treinamentos(owner_id,empresa_nome,nome,carga_horaria) values ('${A}','Beta','Outro',8) returning id`)).rows[0].id;
+  await q(`insert into treinamento_aulas(treinamento_id,data_iso,instrutor_id,horas_planejadas) values ('${tid}','2027-04-01','${A}',2)`); });
+await as(A, async()=>{
+  await expectErr('transferir aula PLANEJADA para outro treinamento',()=>q(`update treinamento_aulas set treinamento_id='${tid2}' where data_iso='2027-04-01'`),/transferida/);
+  await expectErr('transferir aula REALIZADA para outro treinamento',()=>q(`update treinamento_aulas set treinamento_id='${tid2}' where id='${real}'`),/transferida|imutável/);
+  expect('planejada continua no treinamento original', (await q(`select treinamento_id from treinamento_aulas where data_iso='2027-04-01'`)).rows[0].treinamento_id===tid);
+  await q(`delete from treinamento_aulas where data_iso='2027-04-01'`);
+  await q(`insert into treinamento_aulas(treinamento_id,data_iso,instrutor_id,horas_planejadas) values ('${tid2}','2027-04-01','${A}',2)`);
+  expect('fluxo correto: remover a planejada e criar no treinamento certo', (await q(`select count(*)::int n from treinamento_aulas where treinamento_id='${tid2}'`)).rows[0].n===1);
+  await expectErr('responsável não transfere a propriedade (RLS/trigger)',()=>q(`update treinamentos set owner_id='${B}' where id='${tid}'`),/responsável não pode|row-level/);
+});
+await expectErr('propriedade imutável também para superuser',()=>q(`update treinamentos set owner_id='${B}' where id='${tid}'`),/responsável não pode/);
 // anon sem acesso às funções
 const f=await q(`select has_function_privilege('anon','public.is_treinamento_owner(uuid)','execute') a, has_function_privilege('authenticated','public.is_treinamento_owner(uuid)','execute') b`); expect('EXECUTE: anon não, authenticated sim', !f.rows[0].a && f.rows[0].b);
 console.log(`\n${ok} ok, ${bad} falhas`); process.exit(bad?1:0);

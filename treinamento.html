@@ -516,12 +516,10 @@
               ? `<span class="aula-estado real">Realizada</span> ${a.horas_realizadas}h (plan. ${a.horas_planejadas}h) · desl. ${a.deslocamento_realizado || 0}h`
               : `<span class="aula-estado ${d < hoje ? 'atras' : 'plan'}">${d < hoje ? 'Não registrada' : 'Planejada'}</span> ${a.horas_planejadas}h · desl. ${a.deslocamento_planejado || 0}h`}
           </div>
-          ${(podeEditar && !encerrado() && a.realizada) ? `<button type="button" class="link-btn" data-corrigir="${esc(a.id)}">Corrigir horas</button>` : ''}
         </div>`).join('')}
       </div>`;
     }).join('');
     $('aulas-lista').querySelectorAll('[data-realizar]').forEach(b => b.addEventListener('click', () => registrarRealizacao(b.dataset.realizar)));
-    $('aulas-lista').querySelectorAll('[data-corrigir]').forEach(b => b.addEventListener('click', () => corrigirRealizacao(b.dataset.corrigir)));
   }
 
   async function registrarRealizacao(iso) {
@@ -549,25 +547,6 @@
     }
     if (!updates.length) return;
     await aplicarRealizacoes(updates);
-  }
-
-  async function corrigirRealizacao(aulaId) {
-    const a = aulas.find(x => x.id === aulaId);
-    if (!a) return;
-    const r = await showActionPanel({
-      title: 'Corrigir horas realizadas',
-      subtitle: `${fmtDateBR(a.data_iso)} · ${esc(a.instrutor_nome)}`,
-      fields: [
-        { id: 'h', label: 'Horas realizadas', type: 'number', value: a.horas_realizadas },
-        { id: 'd', label: 'Deslocamento realizado (até 2h)', type: 'number', value: a.deslocamento_realizado || 0 }
-      ],
-      actions: [{ label: 'Salvar', style: 'primary', value: 'ok' }, { label: 'Cancelar', style: 'ghost', value: 'cancel' }]
-    });
-    if (!r || r.action !== 'ok') return;
-    const h = parseHoras(r.values.h), d = validarDeslocamento(r.values.d);
-    if (!Number.isFinite(h) || h <= 0) { alert('Informe horas maiores que zero.'); return; }
-    if (!d.ok) { alert(d.erro); return; }
-    await aplicarRealizacoes([{ aula: a, horas: h, desloc: d.valor }]);
   }
 
   async function aplicarRealizacoes(updates) {

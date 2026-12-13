@@ -33,7 +33,11 @@ begin;
 -- ============================================================
 create table if not exists public.treinamentos (
   id uuid primary key default gen_random_uuid(),
-  owner_id uuid not null references auth.users(id) on delete cascade,
+  -- RESTRICT (não CASCADE): apagar a conta do responsável NÃO apaga o
+  -- treinamento nem suas aulas — o delete da conta é recusado enquanto houver
+  -- histórico. Mudar/anonimizar o responsável é um procedimento explícito
+  -- (fora da V1), nunca um efeito colateral.
+  owner_id uuid not null references auth.users(id) on delete restrict,
   -- Snapshot do nome do responsável (trigger, a partir de profiles): o
   -- instrutor vinculado não consegue ler o perfil do responsável (RLS).
   responsavel_nome text,
@@ -68,8 +72,8 @@ create index if not exists treinamentos_empresa_idx on public.treinamentos (empr
 -- ============================================================
 create table if not exists public.treinamento_instrutores (
   id uuid primary key default gen_random_uuid(),
-  treinamento_id uuid not null references public.treinamentos(id) on delete cascade,
-  instrutor_id uuid not null references auth.users(id) on delete cascade,
+  treinamento_id uuid not null references public.treinamentos(id) on delete restrict,
+  instrutor_id uuid not null references auth.users(id) on delete restrict,
   instrutor_nome text,
   created_at timestamptz not null default now(),
   unique (treinamento_id, instrutor_id)
@@ -88,13 +92,15 @@ create index if not exists treinamento_instrutores_instrutor_idx
 -- deslocamento_realizado são preenchidos e a linha deixa de contar como
 -- "planejado" (a soma de planejado só olha realizada = false — sem dupla
 -- contagem). Deslocamento vive na linha do próprio instrutor, nunca replicado.
--- instrutor_id vira NULL se a conta for apagada; instrutor_nome preserva quem foi.
+-- Nada aqui é apagado em cascata (FKs RESTRICT): excluir a conta de quem tem
+-- aulas, ou o treinamento que tem aulas, é recusado pelo banco. instrutor_nome
+-- (snapshot) continua preservando quem foi mesmo se o perfil mudar.
 -- ============================================================
 create table if not exists public.treinamento_aulas (
   id uuid primary key default gen_random_uuid(),
-  treinamento_id uuid not null references public.treinamentos(id) on delete cascade,
+  treinamento_id uuid not null references public.treinamentos(id) on delete restrict,
   data_iso date not null,
-  instrutor_id uuid references auth.users(id) on delete set null,
+  instrutor_id uuid not null references auth.users(id) on delete restrict,
   instrutor_nome text,
   horas_planejadas numeric not null,
   deslocamento_planejado numeric not null default 0,
@@ -124,8 +130,7 @@ create table if not exists public.treinamento_aulas (
 
 -- Impede alocação duplicada (mesmo treinamento + data + instrutor).
 create unique index if not exists treinamento_aulas_unica_idx
-  on public.treinamento_aulas (treinamento_id, data_iso, instrutor_id)
-  where instrutor_id is not null;
+  on public.treinamento_aulas (treinamento_id, data_iso, instrutor_id);
 create index if not exists treinamento_aulas_treinamento_idx on public.treinamento_aulas (treinamento_id);
 create index if not exists treinamento_aulas_instrutor_data_idx on public.treinamento_aulas (instrutor_id, data_iso);
 create index if not exists treinamento_aulas_data_idx on public.treinamento_aulas (data_iso);
@@ -179,6 +184,12 @@ security definer
 set search_path = public
 as $$
 begin
+  -- Sem transferência de propriedade (V1): vale pra qualquer papel, inclusive
+  -- quem ignora RLS (SQL Editor). A RLS (with check owner_id = auth.uid())
+  -- já impede o cliente; este trigger fecha o resto.
+  if tg_op = 'UPDATE' and new.owner_id is distinct from old.owner_id then
+    raise exception 'O instrutor responsável não pode ser alterado.';
+  end if;
   new.updated_at = now();
   if tg_op = 'INSERT' then
     select coalesce(nullif(trim(p.nome), ''), p.email) into new.responsavel_nome
@@ -245,10 +256,6 @@ security definer
 set search_path = public
 as $$
 begin
-  -- Remoção em cascata (conta apagada) não passa pela regra de UI.
-  if pg_trigger_depth() > 1 then
-    return old;
-  end if;
   if exists (
     select 1 from public.treinamento_aulas a
     where a.treinamento_id = old.treinamento_id
@@ -278,17 +285,19 @@ as $$
 declare
   v_owner uuid;
 begin
-  -- ON DELETE SET NULL (conta do instrutor apagada) dispara este UPDATE em
-  -- cascata: só zera instrutor_id; instrutor_nome continua guardando quem foi.
-  if tg_op = 'UPDATE' and pg_trigger_depth() > 1 and new.instrutor_id is null then
-    return new;
-  end if;
-  if tg_op = 'UPDATE' and old.realizada then
-    if new.realizada = false
-       or new.treinamento_id is distinct from old.treinamento_id
-       or new.data_iso is distinct from old.data_iso
-       or new.instrutor_id is distinct from old.instrutor_id then
-      raise exception 'Aula já realizada: não é possível desfazer, mover ou trocar o instrutor.';
+  if tg_op = 'UPDATE' then
+    -- Aula nunca é transferida entre treinamentos (planejada ou realizada):
+    -- remova a planejada e crie outra no treinamento correto.
+    if new.treinamento_id is distinct from old.treinamento_id then
+      raise exception 'Uma aula não pode ser transferida para outro treinamento. Remova a aula planejada e crie outra no treinamento correto.';
+    end if;
+    -- Aula REALIZADA é imutável (V1): nenhuma coluna muda (data, instrutor,
+    -- horas planejadas/realizadas, deslocamentos, nome, carimbo). Só
+    -- updated_at é ignorado na comparação. Correção futura = procedimento
+    -- explícito e auditável, nunca um UPDATE comum.
+    if old.realizada
+       and (to_jsonb(new) - 'updated_at') is distinct from (to_jsonb(old) - 'updated_at') then
+      raise exception 'Aula já realizada: o registro é imutável (data, instrutor, horas e deslocamentos não podem ser alterados).';
     end if;
   end if;
 
@@ -310,7 +319,8 @@ begin
     from public.profiles p where p.id = new.instrutor_id;
   end if;
 
-  if new.realizada and new.realizada_em is null then
+  -- Carimbo de realização é sempre do servidor (cliente não forja a data).
+  if new.realizada and (tg_op = 'INSERT' or not old.realizada) then
     new.realizada_em = now();
   end if;
   new.updated_at = now();
@@ -318,6 +328,26 @@ begin
 end;
 $$;
 revoke execute on function public.treinamento_aulas_antes_gravar() from public;
+
+-- Aula realizada nunca é apagada — nem por quem ignora RLS (SQL Editor). A
+-- policy de DELETE já restringe o cliente a aulas não realizadas.
+create or replace function public.treinamento_aulas_antes_apagar()
+returns trigger
+language plpgsql
+as $$
+begin
+  if old.realizada then
+    raise exception 'Aula já realizada não pode ser apagada.';
+  end if;
+  return old;
+end;
+$$;
+revoke execute on function public.treinamento_aulas_antes_apagar() from public;
+
+drop trigger if exists treinamento_aulas_antes_apagar_trg on public.treinamento_aulas;
+create trigger treinamento_aulas_antes_apagar_trg
+before delete on public.treinamento_aulas
+for each row execute function public.treinamento_aulas_antes_apagar();
 
 drop trigger if exists treinamento_aulas_antes_gravar_trg on public.treinamento_aulas;
 create trigger treinamento_aulas_antes_gravar_trg

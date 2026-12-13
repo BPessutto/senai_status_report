@@ -22,10 +22,10 @@ select 'nenhuma policy de DELETE em treinamentos',
        (select count(*) from pg_policies
          where schemaname = 'public' and tablename = 'treinamentos' and cmd = 'DELETE') = 0
 union all
-select 'triggers de integridade (esperado 4)',
+select 'triggers de integridade (esperado 5)',
        (select count(*) from pg_trigger t join pg_class c on c.oid = t.tgrelid
          where not t.tgisinternal
-           and c.relname in ('treinamentos','treinamento_instrutores','treinamento_aulas')) = 4
+           and c.relname in ('treinamentos','treinamento_instrutores','treinamento_aulas')) = 5
 union all
 select 'funções auxiliares sem EXECUTE para anon',
        not has_function_privilege('anon', 'public.is_treinamento_owner(uuid)', 'execute')
@@ -37,4 +37,16 @@ select 'funções auxiliares com EXECUTE para authenticated',
 union all
 select 'índice único de alocação (treinamento+data+instrutor)',
        exists (select 1 from pg_indexes
-                where schemaname = 'public' and indexname = 'treinamento_aulas_unica_idx');
+                where schemaname = 'public' and indexname = 'treinamento_aulas_unica_idx')
+union all
+select 'FKs sem cascata (histórico nunca some em cascata)',
+       (select count(*) from pg_constraint c join pg_class r on r.oid = c.conrelid
+         where c.contype = 'f' and r.relnamespace = 'public'::regnamespace
+           and r.relname in ('treinamentos','treinamento_instrutores','treinamento_aulas')
+           and c.confdeltype = 'c') = 0
+union all
+select 'FKs de treinamentos/instrutores/aulas em RESTRICT (esperado 5)',
+       (select count(*) from pg_constraint c join pg_class r on r.oid = c.conrelid
+         where c.contype = 'f' and r.relnamespace = 'public'::regnamespace
+           and r.relname in ('treinamentos','treinamento_instrutores','treinamento_aulas')
+           and c.confdeltype = 'r') = 5;
