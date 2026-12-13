@@ -312,7 +312,17 @@ h1{margin:0;font-size:22px;font-weight:800}
 .plan-legend i.dot-ocupada{background:#e2e8f0}
 .plan-legend i.dot-compensacao{background:var(--compbg)}
 .plan-legend i.dot-feriado{background:#fef3c7}
-.plan-bulk-bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:#eaf2fb;border:1px solid #bfd3e5;border-radius:8px;padding:8px 12px;margin-bottom:10px;font-size:12px;color:var(--navy);font-weight:700}
+/* "Seleção atual": mesmo elemento (#plan-bulk-bar, mesmos ids/handlers dos
+   botões) que antes ficava solto entre a legenda e o calendário — agora vive
+   dentro de "Datas e confirmação", acima de "Datas selecionadas", com mais
+   destaque pras ações sobre uma visita já planejada (editar participantes/
+   mudar dia/reagendar). Só o arranjo interno virou coluna em vez de linha única. */
+.plan-bulk-bar{display:flex;flex-direction:column;gap:10px;background:#eaf2fb;border:1px solid #bfd3e5;border-radius:8px;padding:12px 14px;margin-bottom:16px}
+.plan-bulk-topo{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.plan-bulk-titulo{font-size:10px;font-weight:800;letter-spacing:.5px;text-transform:uppercase;color:var(--muted)}
+#plan-bulk-count{font-size:13px;font-weight:800;color:var(--navy)}
+.plan-bulk-actions{display:flex;flex-wrap:wrap;gap:8px}
+.plan-bulk-actions .btn-xs{padding:8px 14px;font-size:12px;font-weight:800}
 .btn-xs{padding:6px 10px;font-size:11px}
 .btn-danger{background:var(--danger);color:#fff}
 .plan-nav{display:flex;justify-content:space-between;margin-bottom:10px}
@@ -398,12 +408,21 @@ h1{margin:0;font-size:22px;font-weight:800}
 .plan-sel-msg{font-size:12px;margin-top:10px;color:var(--muted);min-height:16px}
 .plan-sel-msg.erro{color:var(--danger);font-weight:700}
 .plan-sel-msg.ok{color:var(--green);font-weight:700}
+/* Deslocamento vira ajuste secundário, no fim do card — mesmo campo/id,
+   só com menos peso visual (separador tracejado, fonte e largura menores). */
+.plan-ajustes-opcionais{margin-top:16px;padding-top:12px;border-top:1px dashed var(--border)}
+.plan-ajustes-opcionais .plan-bloco-subtitulo{margin-top:0}
+.plan-desloc-field{max-width:220px}
+.plan-desloc-field label{font-size:9.5px}
+.plan-desloc-field input{padding:6px 8px;font-size:12px;background:#fbfcfe}
 @media(max-width:640px){
   .plan-composer{padding:10px}
   .plan-bloco{flex-basis:100%;padding:10px 12px}
   .plan-composer-actions .btn{flex:1 1 100%;justify-content:center}
   .plan-composer-actions .plan-btn-aviso{margin-left:0}
   .plan-chips{max-height:150px}
+  .plan-bulk-actions .btn{flex:1 1 100%;justify-content:center}
+  .plan-desloc-field{max-width:none}
 }
 .plan-legend i.dot-sel-nova{background:repeating-linear-gradient(45deg,#fff 0 3px,#e3ebf7 3px 6px);box-shadow:inset 0 0 0 1.5px var(--navy)}
 .plan-legend i.dot-sel-remover{background:#dbeafe;box-shadow:inset 0 0 0 1.5px var(--danger)}
@@ -680,9 +699,17 @@ h1{margin:0;font-size:22px;font-weight:800}
         </section>
         <section class="plan-bloco plan-bloco-composer-datas">
           <h4 class="plan-bloco-titulo">Datas e confirmação</h4>
-          <div class="field">
-            <label for="plan-sel-desloc" title="Horas de deslocamento previstas, fora da carga horária da assessoria — vão pro banco de horas. Aplicado às datas marcadas em 'Datas selecionadas' ao confirmar.">Deslocamento das visitas selecionadas (opcional, até 2h)</label>
-            <input type="number" id="plan-sel-desloc" min="0" max="2" step="0.5" placeholder="0">
+          <div id="plan-bulk-bar" class="plan-bulk-bar hidden">
+            <div class="plan-bulk-topo">
+              <span class="plan-bulk-titulo">Seleção atual</span>
+              <span id="plan-bulk-count">0 dia(s) selecionado(s)</span>
+            </div>
+            <div class="plan-bulk-actions">
+              <button type="button" class="btn btn-xs" id="btn-bulk-horas">Definir horas</button>
+              <button type="button" class="btn btn-xs hidden" id="btn-bulk-participantes">Editar participantes</button>
+              <button type="button" class="btn btn-xs" id="btn-bulk-dia-semana">Mudar dia da semana</button>
+              <button type="button" class="btn btn-xs hidden" id="btn-bulk-reagendar">Reagendar</button>
+            </div>
           </div>
           <h5 class="plan-bloco-subtitulo">Datas selecionadas</h5>
           <div id="plan-sel-resumo"></div>
@@ -693,6 +720,13 @@ h1{margin:0;font-size:22px;font-weight:800}
             <button type="button" class="btn plan-btn-aviso" id="btn-limpar-plan">Limpar planejamento</button>
           </div>
           <div class="plan-sel-msg" id="plan-sel-msg" role="status"></div>
+          <div class="plan-ajustes-opcionais">
+            <h5 class="plan-bloco-subtitulo">Ajustes opcionais</h5>
+            <div class="field plan-desloc-field">
+              <label for="plan-sel-desloc" title="Horas de deslocamento previstas, fora da carga horária da assessoria — vão pro banco de horas. Aplicado às datas marcadas em 'Datas selecionadas' ao confirmar.">Deslocamento das visitas selecionadas (opcional, até 2h)</label>
+              <input type="number" id="plan-sel-desloc" min="0" max="2" step="0.5" placeholder="0">
+            </div>
+          </div>
         </section>
       </div>
     </div>
@@ -706,13 +740,6 @@ h1{margin:0;font-size:22px;font-weight:800}
       <span><i class="dot-ocupada"></i>Ocupado em outra assessoria</span>
       <span><i class="dot-compensacao"></i>Compensação</span>
       <span><i class="dot-feriado"></i>Feriado</span>
-    </div>
-    <div id="plan-bulk-bar" class="plan-bulk-bar hidden">
-      <span id="plan-bulk-count">0 dia(s) selecionado(s)</span>
-      <button type="button" class="btn btn-xs" id="btn-bulk-horas">Definir horas</button>
-      <button type="button" class="btn btn-xs hidden" id="btn-bulk-participantes">Editar participantes</button>
-      <button type="button" class="btn btn-xs" id="btn-bulk-dia-semana">Mudar dia da semana</button>
-      <button type="button" class="btn btn-xs hidden" id="btn-bulk-reagendar">Reagendar</button>
     </div>
     <div class="plan-nav">
       <button type="button" class="stage-action" id="plan-prev">‹ Mês anterior</button>
