@@ -313,49 +313,73 @@ export function porModalidade(atend, inicio, fim) {
 // Nada é zerado na virada do mês e nada é transportado automaticamente:
 // "pendente do mês" = gerado - compensado do próprio mês; se compensou mais do
 // que gerou, o excedente fica registrado como tal (pode estar quitando mês anterior).
-// PREVISÃO de banco (estimativa, nunca confirmada): deslocamento PLANEJADO futuro de
+// ---------- banco de horas: gerado, previsto, compensado e projetado ----------
+// Compensação: 'REALIZADA' (efetivamente usada) ou 'PLANEJADA'. Linha SEM status (histórico
+// anterior à migration) = REALIZADA, que sempre foi o significado de cada registro.
+export const compPlanejada = (c) => !!c && c.status === 'PLANEJADA';
+export const compRealizada = (c) => !!c && c.status !== 'PLANEJADA';
+const horasComp = (c) => num(c.horas) || 8;
+
+// PREVISÃO de banco (ESTIMATIVA, nunca banco confirmado): deslocamento PLANEJADO futuro de
 // assessorias em que participo. O sistema guarda só `deslocamentoHoras` (total) e não
 // distingue "horas adicionais elegíveis" do deslocamento total; a hipótese é tratar o
-// deslocamento planejado como elegível, limitado a 2h/dia pelo CONJUNTO das assessorias
-// do dia: previsto do dia = min(2h, soma planejada do dia). Não entra: visita já
-// realizada (a entrada planejada daquela data é descartada em montarAtendimentos, então
-// nada conta como planejado e realizado ao mesmo tempo), planejado atrasado (data
-// passada sem registro), treinamento, diagnóstico e deslocamento de outros consultores.
+// deslocamento planejado como elegível, sob o limite de 2h/dia de geração, que é CONJUNTO
+// (todas as assessorias do dia + o que já foi realizado no dia):
+//     previsto do dia = min( max(0, 2h − deslocamento já realizado no dia), soma planejada do dia )
+// Não entra: visita já realizada (a entrada planejada daquela data é descartada em
+// montarAtendimentos, então nada conta como planejado e realizado ao mesmo tempo),
+// planejado atrasado (data passada sem registro), assessoria arquivada, treinamento,
+// diagnóstico e deslocamento de outros consultores.
 export function bancoPrevistoPorDia(atend, inicio, fim) {
-  const porDia = new Map();
-  noPeriodo(atend, inicio, fim).filter(a => a.estado === 'planejado' && a.bancoPrevisto)
-    .forEach(a => porDia.set(a.dataISO, arred((porDia.get(a.dataISO) || 0) + a.deslocamento)));
-  return [...porDia].map(([dataISO, total]) => ({ dataISO, total, previsto: Math.min(LIMITE_DESLOCAMENTO_DIA, total) }))
-    .sort((x, y) => x.dataISO.localeCompare(y.dataISO));
+  const plan = new Map(), real = new Map();
+  noPeriodo(atend, inicio, fim).forEach(a => {
+    if (a.estado === 'planejado' && a.bancoPrevisto) plan.set(a.dataISO, arred((plan.get(a.dataISO) || 0) + a.deslocamento));
+    else if (a.estado === 'realizado' && a.geraBanco) real.set(a.dataISO, arred((real.get(a.dataISO) || 0) + a.deslocamento));
+  });
+  return [...plan].map(([dataISO, total]) => {
+    const jaGerado = real.get(dataISO) || 0;
+    return { dataISO, total, jaGerado, previsto: arred(Math.min(Math.max(0, LIMITE_DESLOCAMENTO_DIA - jaGerado), total)) };
+  }).sort((x, y) => x.dataISO.localeCompare(y.dataISO));
 }
 export function bancoPrevistoNoPeriodo(atend, inicio, fim) {
   return arred(bancoPrevistoPorDia(atend, inicio, fim).reduce((t, d) => t + d.previsto, 0));
 }
 
+// Quatro grandezas por mês, nunca misturadas:
+//   planejado  = banco futuro previsto (estimativa)        gerado     = banco efetivamente gerado
+//   compPlan   = compensações PLANEJADAS                   compensado = compensações REALIZADAS
+// Saldo EFETIVO   = gerado − compensado (só o realizado; é o `saldo`/`pendente` de sempre).
+// Saldo PROJETADO = (gerado + planejado) − (compensado + compPlan) — pode ser negativo
+//                   (excesso de compensação planejada); nada é escondido nem zerado.
+// "Falta planejar" = max(0, banco projetado − compensação projetada).
+// Nada é transportado entre meses; pendência em mês encerrado é só sinalizada.
 export function bancoMensal(atend, compensacoes, ano, hoje) {
+  const reais = compensacoes.filter(compRealizada), plans = compensacoes.filter(compPlanejada);
+  const soma = (lista, ini, fim) => arred(lista.filter(c => c.data_iso >= ini && c.data_iso <= fim).reduce((t, c) => t + horasComp(c), 0));
   const meses = Array.from({ length: 12 }, (_, i) => {
     const mes = i + 1, ini = inicioDoMes(ano, mes), fim = fimDoMes(ano, mes);
-    const gerado = arred(noPeriodo(atend, ini, fim).filter(a => a.geraBanco).reduce((s, a) => s + a.deslocamento, 0));
-    const compensado = arred(compensacoes.filter(c => c.data_iso >= ini && c.data_iso <= fim).reduce((s, c) => s + (num(c.horas) || 8), 0));
+    const gerado = arred(noPeriodo(atend, ini, fim).filter(a => a.geraBanco).reduce((t, a) => t + a.deslocamento, 0));
+    const compensado = soma(reais, ini, fim), compPlan = soma(plans, ini, fim);
+    const planejado = bancoPrevistoNoPeriodo(atend, ini, fim); // previsão: NUNCA entra no saldo efetivo
     const saldo = arred(gerado - compensado);
+    const bancoProjetado = arred(gerado + planejado), compProjetada = arred(compensado + compPlan);
+    const saldoProjetado = arred(bancoProjetado - compProjetada);
     const status = statusDoMes(ano, mes, hoje);
-    const planejado = bancoPrevistoNoPeriodo(atend, ini, fim); // previsão: NUNCA entra no saldo
-    return { mes, status, planejado, gerado, compensado, saldo, pendente: Math.max(0, saldo), excedenteCompensado: Math.max(0, -saldo),
+    return { mes, status, planejado, gerado, compPlan, compensado, saldo, pendente: Math.max(0, saldo), excedenteCompensado: Math.max(0, -saldo),
+      bancoProjetado, compProjetada, saldoProjetado, faltaPlanejar: Math.max(0, saldoProjetado), excessoPlanejado: Math.max(0, -saldoProjetado),
       pendenciaEmMesEncerrado: status === 'encerrado' && saldo > 0 };
   });
+  const tot = (k) => arred(meses.reduce((t, m) => t + m[k], 0));
   return {
     meses,
-    planejado: arred(meses.reduce((s, m) => s + m.planejado, 0)),
-    gerado: arred(meses.reduce((s, m) => s + m.gerado, 0)),
-    compensado: arred(meses.reduce((s, m) => s + m.compensado, 0)),
-    pendente: arred(meses.reduce((s, m) => s + m.pendente, 0)),
-    mesesComPendencia: meses.filter(m => m.pendenciaEmMesEncerrado).length,
+    planejado: tot('planejado'), gerado: tot('gerado'), compPlan: tot('compPlan'), compensado: tot('compensado'),
+    pendente: tot('pendente'), mesesComPendencia: meses.filter(m => m.pendenciaEmMesEncerrado).length,
   };
 }
 // Saldo acumulado de todo o histórico — mesma fórmula do painel.html.
 export function bancoAcumulado(atend, compensacoes) {
   const gerado = arred(atend.filter(a => a.geraBanco).reduce((s, a) => s + a.deslocamento, 0));
-  const compensado = arred(compensacoes.reduce((s, c) => s + (num(c.horas) || 8), 0));
+  const compensado = arred(compensacoes.filter(compRealizada).reduce((s, c) => s + horasComp(c), 0)); // planejada não reduz o saldo efetivo
   return { gerado, compensado, saldo: arred(Math.max(0, gerado - compensado)) };
 }
 // Dias em que o deslocamento lançado passa do limite de 2h/dia (dado a conferir).
@@ -405,6 +429,10 @@ export function resumoTextoMensal({ rotuloMes, r, modalidades, banco }) {
   frases.push(`Deslocamento: ${fmtH(r.deslocRealizado)} (fora do cálculo de ocupação).`);
   frases.push(`Banco de horas: ${fmtH(banco.gerado)} geradas, ${fmtH(banco.compensado)} compensadas; `
     + (banco.pendente > 0 ? `${fmtH(banco.pendente)} pendentes no mês.` : 'sem pendência no mês.'));
+  if (banco.planejado > 0 || banco.compPlan > 0) {
+    frases.push(`Previsão (estimativa): ${fmtH(banco.planejado)} de banco a gerar e ${fmtH(banco.compPlan)} de compensação planejada; saldo projetado ${fmtH(banco.saldoProjetado)}`
+      + (banco.faltaPlanejar > 0 ? ` (faltam planejar ${fmtH(banco.faltaPlanejar)}).` : (banco.excessoPlanejado > 0 ? ` (excesso de ${fmtH(banco.excessoPlanejado)} em compensação planejada).` : ').')));
+  }
   return frases;
 }
 

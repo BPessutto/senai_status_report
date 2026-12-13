@@ -183,7 +183,7 @@ test('banco previsto: deslocamento planejado futuro, agrupado por mês, sem toca
 test('limite de 2h/dia vale para o CONJUNTO das assessorias do dia (não por assessoria)', () => {
   const l = mkB([assB('1', [], [{ id: 'a', dataISO: '2027-07-05', horas: 4, deslocamentoHoras: 1.5 }]), assB('2', [], [{ id: 'b', dataISO: '2027-07-05', horas: 4, deslocamentoHoras: 1.5 }]), assB('3', [], [{ id: 'c', dataISO: '2027-07-06', horas: 4, deslocamentoHoras: 3 }])]);
   const d = bancoPrevistoPorDia(l, '2027-07-01', '2027-07-31');
-  assert.deepEqual(d, [{ dataISO: '2027-07-05', total: 3, previsto: 2 }, { dataISO: '2027-07-06', total: 3, previsto: 2 }]);
+  assert.deepEqual(d.map(({ dataISO, total, previsto }) => ({ dataISO, total, previsto })), [{ dataISO: '2027-07-05', total: 3, previsto: 2 }, { dataISO: '2027-07-06', total: 3, previsto: 2 }]);
   assert.equal(bancoPrevistoNoPeriodo(l, '2027-07-01', '2027-07-31'), 4);
 });
 test('abaixo do limite o previsto é o próprio total do dia', () => {

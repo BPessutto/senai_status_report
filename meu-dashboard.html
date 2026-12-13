@@ -120,7 +120,7 @@
   table.rt td{padding:.6mm 1.2mm;border-bottom:.2mm solid #eef1f5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   table.rt.compacta{font-size:7.2pt} table.rt.compacta td{padding:.25mm 1.2mm} table.rt.compacta th{padding:.5mm 1.2mm}
   table.rt td.n,table.rt th.n{text-align:right} table.rt tfoot td{font-weight:800;border-top:.4mm solid #d9e2ec;border-bottom:0}
-  .rel-banco{display:grid;grid-template-columns:repeat(4,1fr);gap:2mm;margin-top:auto;padding-top:1.2mm}
+  .rel-banco{display:grid;grid-template-columns:repeat(3,1fr);gap:1.4mm 2mm;margin-top:auto;padding-top:1.2mm}
   .rel-banco div{background:#f8fafc;border:.3mm solid #d9e2ec;border-radius:1.6mm;padding:.7mm 2mm} .rel-banco b{display:block;font-size:10pt;line-height:1.15;color:#17365d} .rel-banco span{font-size:6.4pt;text-transform:uppercase;font-weight:800;color:#64748b}
   .rel-ferias{border:.3mm solid #b9dcd8;background:#f1faf9;color:#0f4f49;border-radius:1.4mm;padding:1.2mm 2.4mm;font-size:7.6pt;line-height:1.3;flex:0 0 auto}
   .rel-foot{flex:0 0 5mm;display:flex;justify-content:space-between;gap:4mm;font-size:6.8pt;color:#64748b;border-top:.3mm solid #d9e2ec;padding-top:1mm;white-space:nowrap}
@@ -225,7 +225,7 @@
         <li><b>Vários atendimentos no mesmo dia somam</b> (ex.: treinamento 4h + B+P 4h = 8h) e cada um mantém sua modalidade.</li>
         <li><b>Só as suas horas:</b> em assessorias com mais de um consultor vale a sua parte; em treinamentos, só as aulas em que você é o instrutor (horas operacionais, não a carga do curso).</li>
         <li><b>Modalidades:</b> B+P, MOVER, Diagnósticos (consolidado = realizado, ativo = planejado) e Treinamentos. Prospecção não entra.</li>
-        <li><b>Banco de horas:</b> segue o modelo atual do sistema — gerado = deslocamento realizado das visitas de assessoria; compensado = compensações lançadas (8h por dia, padrão). Treinamentos não geram banco. Nada é zerado nem transportado na virada do mês: a pendência de cada mês fica registrada.</li>
+        <li><b>Banco de horas:</b> segue o modelo atual do sistema — gerado = deslocamento realizado das visitas de assessoria; compensado = compensações realizadas (8h por dia, padrão); compensações planejadas só entram no saldo projetado. Treinamentos não geram banco. Nada é zerado nem transportado na virada do mês: a pendência de cada mês fica registrada.</li>
         <li><b>Anual:</b> a "ocupação anual" usa a capacidade do ano todo (12 × 144h, menos as férias cadastradas). O desempenho frente à meta só é medido nos meses encerrados; o mês em curso e os futuros aparecem como previsão.</li>
       </ul>
     </details>
@@ -343,7 +343,7 @@
         <div class="kpi-sub">${sem ? 'sem meta no período (sem capacidade)' : r.restanteMeta === 0 ? 'meta já atingida' : (r.restanteMetaComprometido === 0 ? 'o planejado já cobre a meta' : `mesmo com o planejado, faltam ${fmtH(r.restanteMetaComprometido)}`)}</div></div>
       <div class="kpi"><div class="kpi-rot">Deslocamento</div><div class="kpi-val">${fmtH(r.deslocRealizado)}</div><div class="kpi-sub">${r.deslocPlanejado > 0 ? `+ ${fmtH(r.deslocPlanejado)} planejadas · ` : ''}fora da ocupação</div></div>
       <div class="kpi ${pend > 0 ? 'alerta' : ''}"><div class="kpi-rot">Banco de horas pendente</div><div class="kpi-val">${fmtH(pend)}</div>
-        <div class="kpi-sub">${anual ? 'no ano' : 'no mês'}: ${fmtH(gerado)} geradas · ${fmtH(comp)} compensadas · acumulado ${fmtH(acum.saldo)}</div></div>`;
+        <div class="kpi-sub">${anual ? 'no ano' : 'no mês'}: ${fmtH(gerado)} geradas · ${fmtH(comp)} compensadas · acumulado ${fmtH(acum.saldo)}${!anual && bancoMes.meses[mes - 1].faltaPlanejar > 0 ? ` · faltam planejar ${fmtH(bancoMes.meses[mes - 1].faltaPlanejar)}` : ''}</div></div>`;
   }
 
   // ---------- férias: quadro, aviso de inconsistência e modal ----------
@@ -509,17 +509,33 @@
 
   function renderBanco() {
     const b = D.bancoMensal(atend, compensacoes, ano, hoje), acum = D.bancoAcumulado(atend, compensacoes);
-    const temDados = b.gerado > 0 || b.compensado > 0 || acum.gerado > 0;
+    const anual = visao === 'anual', m = b.meses[mes - 1];
+    const temDados = b.gerado > 0 || b.compensado > 0 || b.planejado > 0 || b.compPlan > 0 || acum.gerado > 0;
+    const falta = anual ? D.arred(b.meses.reduce((t, x) => t + x.faltaPlanejar, 0)) : m.faltaPlanejar;
+    const exc = anual ? D.arred(b.meses.reduce((t, x) => t + x.excessoPlanejado, 0)) : m.excessoPlanejado;
+    const per = anual ? `em ${ano}` : `em ${MONTH_NAMES[mes - 1]}/${ano}`;
+    const t = anual ? { plan: b.planejado, ger: b.gerado, cp: b.compPlan, cr: b.compensado } : { plan: m.planejado, ger: m.gerado, cp: m.compPlan, cr: m.compensado };
+    const msg = falta > 0 ? `<b>Faltam planejar ${fmtH(falta)} de compensação</b> ${anual ? '(soma dos meses; cada mês fecha por si)' : 'neste mês'}, para chegar ao saldo zero.`
+      : (exc > 0 ? `<b class="pend">Possível excesso de compensação planejada: ${fmtH(exc)}</b> acima do banco esperado${anual ? ' (soma dos meses)' : ' no mês'}. O valor negativo é mantido no saldo projetado.`
+        : (t.plan + t.ger + t.cp + t.cr > 0 ? 'Banco projetado totalmente coberto pela compensação projetada.' : ''));
     $('banco').innerHTML = `
-      <div class="mini"><div><b>${fmtH(b.gerado)}</b><span>Geradas em ${ano}</span></div><div><b>${fmtH(b.compensado)}</b><span>Compensadas em ${ano}</span></div>
-        <div><b class="${b.pendente > 0 ? 'pend' : ''}">${fmtH(b.pendente)}</b><span>Pendente (soma dos meses)</span></div><div><b>${fmtH(acum.saldo)}</b><span>Saldo acumulado (todo o histórico)</span></div></div>
+      <div class="mini"><div><b style="color:var(--blue)">${fmtH(t.plan)}</b><span>Banco planejado* ${per}</span></div><div><b>${fmtH(t.ger)}</b><span>Banco gerado ${per}</span></div>
+        <div><b style="color:var(--comp)">${fmtH(t.cp)}</b><span>Compensações planejadas ${per}</span></div><div><b>${fmtH(t.cr)}</b><span>Compensações realizadas ${per}</span></div></div>
+      <div class="mini" style="margin-top:8px">
+        ${anual
+          ? `<div><b class="${b.pendente > 0 ? 'pend' : ''}">${fmtH(b.pendente)}</b><span>Saldo efetivo pendente (soma dos meses)</span></div><div><b>${fmtH(falta)}</b><span>Falta planejar (soma dos meses)</span></div>`
+          : `<div><b class="${m.saldoProjetado < 0 ? 'pend' : ''}">${fmtH(m.saldoProjetado)}</b><span>Saldo projetado do mês*</span></div><div><b class="${m.saldo > 0 ? 'pend' : ''}">${fmtH(m.saldo)}</b><span>Saldo efetivo do mês</span></div>`}
+        <div><b>${fmtH(acum.saldo)}</b><span>Saldo acumulado (todo o histórico)</span></div><div><b>${fmtH(b.mesesComPendencia)}</b><span>Mês(es) encerrado(s) com pendência</span></div></div>
+      ${msg ? `<div class="nota" style="margin-top:8px">${msg}</div>` : ''}
       ${temDados ? '' : '<div class="nota" style="margin-bottom:8px">Nenhum deslocamento ou compensação registrado ainda.</div>'}
-      <div class="tabela-wrap"><table class="dt"><thead><tr><th>Mês</th><th>Situação</th><th class="n" title="Estimativa: deslocamento planejado futuro, máx. 2h/dia. Não compõe o saldo.">Planejadas*</th><th class="n">Geradas</th><th class="n">Compensadas</th><th class="n">Saldo do mês</th><th>Observação</th></tr></thead><tbody>
-      ${b.meses.map(m => `<tr><td>${MONTH_NAMES[m.mes - 1]}</td><td><span class="tag ${m.status}">${m.status === 'encerrado' ? 'Encerrado' : (m.status === 'atual' ? 'Em curso' : 'Futuro')}</span></td>
-        <td class="n" style="color:var(--blue)">${fmtH(m.planejado)}</td><td class="n">${fmtH(m.gerado)}</td><td class="n">${fmtH(m.compensado)}</td><td class="n ${m.pendente > 0 ? 'pend' : ''}">${fmtH(m.saldo)}</td>
-        <td>${m.pendenciaEmMesEncerrado ? '<span class="pend">Pendência em mês encerrado — preservada, sem baixa automática</span>' : (m.pendente > 0 ? 'A compensar neste mês' : (m.excedenteCompensado > 0 ? 'Compensação acima do gerado no mês (pode quitar mês anterior)' : ''))}</td></tr>`).join('')}
+      <div class="tabela-wrap"><table class="dt"><thead><tr><th>Mês</th><th>Situação</th><th class="n" title="Estimativa: deslocamento planejado futuro, máx. 2h/dia. Não compõe o saldo efetivo.">Banco planejado*</th><th class="n">Gerado</th><th class="n">Comp. planejada</th><th class="n">Comp. realizada</th><th class="n" title="(gerado + planejado) − (comp. realizada + planejada)">Saldo projetado*</th><th class="n" title="gerado − comp. realizada">Saldo efetivo</th><th>Observação</th></tr></thead><tbody>
+      ${b.meses.map(x => `<tr><td>${MONTH_NAMES[x.mes - 1]}</td><td><span class="tag ${x.status}">${x.status === 'encerrado' ? 'Encerrado' : (x.status === 'atual' ? 'Em curso' : 'Futuro')}</span></td>
+        <td class="n" style="color:var(--blue)">${fmtH(x.planejado)}</td><td class="n">${fmtH(x.gerado)}</td><td class="n" style="color:var(--comp)">${fmtH(x.compPlan)}</td><td class="n">${fmtH(x.compensado)}</td>
+        <td class="n ${x.saldoProjetado < 0 ? 'pend' : ''}">${fmtH(x.saldoProjetado)}</td><td class="n ${x.pendente > 0 ? 'pend' : ''}">${fmtH(x.saldo)}</td>
+        <td>${x.pendenciaEmMesEncerrado ? '<span class="pend">Pendência em mês encerrado — preservada, sem baixa automática</span>' : (x.faltaPlanejar > 0 ? `Faltam planejar ${fmtH(x.faltaPlanejar)}` : (x.excessoPlanejado > 0 ? `Excesso planejado de ${fmtH(x.excessoPlanejado)}` : (x.excedenteCompensado > 0 ? 'Compensação acima do gerado no mês (pode quitar mês anterior)' : '')))}</td></tr>`).join('')}
+      <tr style="font-weight:800"><td colspan="2">Total ${ano}</td><td class="n">${fmtH(b.planejado)}</td><td class="n">${fmtH(b.gerado)}</td><td class="n">${fmtH(b.compPlan)}</td><td class="n">${fmtH(b.compensado)}</td><td class="n">—</td><td class="n">—</td><td>Saldos não são somados entre meses</td></tr>
       </tbody></table></div>
-      <div class="nota" style="margin-top:8px">* <b>Planejadas</b> é uma <b>estimativa</b>: o sistema não separa deslocamento total de horas adicionais elegíveis, então o deslocamento planejado futuro (só de assessorias suas, sem visitas já realizadas) é tratado como elegível, limitado a 2h por dia pelo conjunto dos atendimentos. É previsão: não entra em Geradas nem no saldo. Total previsto em ${ano}: <b>${fmtH(b.planejado)}</b>.</div>
+      <div class="nota" style="margin-top:8px">* <b>Banco planejado</b> é uma <b>estimativa</b>: o sistema não separa deslocamento total de horas adicionais elegíveis, então o deslocamento planejado futuro (só de assessorias suas, sem visitas já realizadas) é tratado como elegível, limitado a 2h por dia pelo conjunto dos atendimentos (descontado o que já foi gerado no dia). <b>Saldo projetado</b> = (gerado + planejado) − (compensação realizada + planejada). Compensação <b>planejada</b> nunca reduz o saldo efetivo; ele só muda quando a compensação é confirmada como realizada no calendário do painel.</div>
       <div class="nota" style="margin-top:8px">Regras da unidade: lançamento adicional de até 2h por dia e compensação dentro do próprio mês. O sistema <b>não</b> zera nem transporta saldo automaticamente; as pendências ficam sinalizadas. O banco considera apenas o deslocamento de visitas de assessoria; o registro de compensação não indica de qual mês vem a hora compensada, por isso o saldo do mês é gerado − compensado no próprio mês.</div>`;
   }
 
@@ -586,7 +602,7 @@
         ${kpiRel('Horas planejadas', dec(r.planejado) + 'h', 'futuras, não realizadas', 'b')}
         ${kpiRel('Deslocamento', dec(r.deslocRealizado) + 'h', 'fora da ocupação')}</div>
       ${r.comFerias ? `<div class="rel-ferias"><b>Férias no mês: ${r.diasUteisFerias} de ${r.diasUteisMes} dias úteis.</b></div>` : ''}
-      <div class="rel-row" style="grid-template-columns:1.25fr 1fr;flex:0 0 ${r.comFerias ? 65 : 72}mm">
+      <div class="rel-row" style="grid-template-columns:1.25fr 1fr;flex:0 0 ${(r.comFerias ? 65 : 72) - ((bm.planejado > 0 || bm.compPlan > 0) ? 7 : 0)}mm">
         <div class="rel-box"><h2>Ocupação semanal (horas)</h2>${r.comFerias ? legendaRelSemRef : legendaRel}<div class="graf">${barrasEmpilhadasSVG({
           itens: semanas.map(s => ({ rotulo: `Sem ${s.n}`, sub: `${Number(s.inicio.slice(8))}–${Number(s.fim.slice(8))}`, realizado: s.realizado, planejado: s.planejado })),
           refs: REFS_SEMANA(r.comFerias), largura: 560, altura: 215, fonte: 11, aria: 'Ocupação semanal' })}</div></div>
@@ -594,8 +610,10 @@
           barrasHorizontaisHTML({ aria: 'Horas por modalidade', itens: mods.map(m => ({ rotulo: m.rotulo, horas: m.horas, pct: m.pct, extra: `${m.atendimentos} atendimento(s)` + (m.planejadas > 0 ? ` · ${dec(m.planejadas)}h planejadas` : '') })) })}</div></div></div>
       <div class="rel-row" style="grid-template-columns:1fr 1.15fr;flex:1 1 auto">
         <div class="rel-box"><h2>Resumo do período</h2><ul>${frases.map(f => `<li>${esc(f)}</li>`).join('')}</ul>
-          <div class="rel-banco"><div><b style="color:#2f75b5">${dec(bm.planejado)}h*</b><span>Planejadas</span></div><div><b>${dec(bm.gerado)}h</b><span>Geradas</span></div><div><b>${dec(bm.compensado)}h</b><span>Compensadas</span></div><div><b${bm.pendente > 0 ? ' style="color:#b42318"' : ''}>${dec(bm.saldo)}h</b><span>Saldo do mês</span></div></div>
-          <div style="font-size:6.2pt;color:#64748b;margin-top:.8mm">* Planejadas: previsão futura (deslocamento planejado, máx. 2h/dia); não compõe o saldo.</div></div>
+          <div class="rel-banco">
+            <div><b style="color:#2f75b5">${dec(bm.planejado)}h*</b><span>Banco planejado</span></div><div><b>${dec(bm.gerado)}h</b><span>Banco gerado</span></div><div><b style="color:#6d28d9">${dec(bm.compPlan)}h</b><span>Comp. planejada</span></div>
+            <div><b>${dec(bm.compensado)}h</b><span>Comp. realizada</span></div><div><b${bm.saldoProjetado < 0 ? ' style="color:#b42318"' : ''}>${dec(bm.saldoProjetado)}h*</b><span>Saldo projetado</span></div><div><b${bm.pendente > 0 ? ' style="color:#b42318"' : ''}>${dec(bm.saldo)}h</b><span>Saldo efetivo</span></div></div>
+          <div style="font-size:6.2pt;color:#64748b;margin-top:.8mm;line-height:1.25">* Estimativa: deslocamento planejado (máx. 2h/dia). Saldo projetado = (gerado + planejado) − (comp. realizada + planejada). Planejado não altera o saldo efetivo (gerado − comp. realizada).</div></div>
         <div class="rel-box"><h2>Atendimentos realizados no mês</h2>${tabelaAtend(lista, 7)}</div></div>
       <div class="rel-foot"><span>Emitido em ${emissao()}</span><span>Período de referência: ${fmtDateBR(ini)} a ${fmtDateBR(fim)}</span><span>${r.comFerias ? `Capacidade ${dec(r.capacidade)}h (após férias) · meta 80% (${dec(r.meta)}h)` : 'Capacidade 144h/mês · meta 80% (115,2h)'} · deslocamento e compensação não compõem a ocupação</span></div></div>`;
   }
@@ -619,14 +637,14 @@
         <div class="rel-box"><h2>Evolução de janeiro a dezembro (horas${t.comFerias ? '; capacidade e meta por mês' : ''})</h2>${legendaRel}<div class="graf">${barrasEmpilhadasSVG({ itens, corCapMeta: COR_CAPMETA, largura: 700, altura: t.comFerias ? 205 : 230, fonte: 11, aria: 'Evolução anual' })}</div></div>
         <div class="rel-box"><h2>Horas por modalidade (realizadas)</h2>${barrasHorizontaisHTML({ aria: 'Horas por modalidade', itens: mods.map(m => ({ rotulo: m.rotulo, horas: m.horas, pct: m.pct, extra: `${m.atendimentos} atendimento(s)` })) })}
           <div style="margin-top:auto;border-top:.3mm solid #d9e2ec;padding-top:1.6mm"><b style="font-size:13pt;color:#17365d">${a.mesesNaMeta} de ${a.mesesAvaliados}</b> <span style="font-size:7.6pt;color:#64748b">meses encerrados atingiram a meta de 80%</span></div></div></div>
-      <div class="rel-row" style="grid-template-columns:1fr 1fr 1.05fr;flex:1 1 auto">
+      <div class="rel-row" style="grid-template-columns:.82fr 1.38fr 1.2fr;flex:1 1 auto">
         <div class="rel-box"><h2>Resumo do ano</h2><ul>${frases.map(f => `<li>${esc(f)}</li>`).join('')}</ul></div>
-        <div class="rel-box"><h2>Banco de horas por mês</h2><table class="rt compacta"><colgroup><col style="width:16%"><col style="width:22%"><col style="width:20%"><col style="width:22%"><col style="width:20%"></colgroup><thead><tr><th>Mês</th><th class="n">Planej.*</th><th class="n">Geradas</th><th class="n">Compens.</th><th class="n">Saldo</th></tr></thead><tbody>
-          ${bn.meses.map(m => `<tr><td>${MES_CURTO[m.mes - 1]}</td><td class="n" style="color:#2f75b5">${dec(m.planejado)}</td><td class="n">${dec(m.gerado)}</td><td class="n">${dec(m.compensado)}</td><td class="n"${m.pendenciaEmMesEncerrado ? ' style="color:#b42318;font-weight:800"' : ''}>${dec(m.saldo)}</td></tr>`).join('')}
-          </tbody><tfoot><tr><td>Ano</td><td class="n" style="color:#2f75b5">${dec(bn.planejado)}</td><td class="n">${dec(bn.gerado)}</td><td class="n">${dec(bn.compensado)}</td><td class="n">${dec(bn.gerado - bn.compensado)}</td></tr></tfoot></table>
-          <div style="font-size:6.2pt;color:#64748b;margin-top:.8mm;line-height:1.25">* Planejadas: previsão futura (deslocamento planejado, máx. 2h/dia); não compõe o saldo.</div></div>
+        <div class="rel-box"><h2>Banco de horas por mês</h2><table class="rt compacta bn7"><colgroup><col style="width:11%"><col style="width:15%"><col style="width:13%"><col style="width:16%"><col style="width:16%"><col style="width:15%"><col style="width:14%"></colgroup><thead><tr><th>Mês</th><th class="n">Banco pl.*</th><th class="n">Gerado</th><th class="n">Comp. pl.</th><th class="n">Comp. real.</th><th class="n">Saldo prev.*</th><th class="n">Saldo efet.</th></tr></thead><tbody>
+          ${bn.meses.map(m => `<tr><td>${MES_CURTO[m.mes - 1]}</td><td class="n" style="color:#2f75b5">${dec(m.planejado)}</td><td class="n">${dec(m.gerado)}</td><td class="n" style="color:#6d28d9">${dec(m.compPlan)}</td><td class="n">${dec(m.compensado)}</td><td class="n"${m.saldoProjetado < 0 ? ' style="color:#b42318"' : ''}>${dec(m.saldoProjetado)}</td><td class="n"${m.pendenciaEmMesEncerrado ? ' style="color:#b42318;font-weight:800"' : ''}>${dec(m.saldo)}</td></tr>`).join('')}
+          </tbody><tfoot><tr><td>Ano</td><td class="n" style="color:#2f75b5">${dec(bn.planejado)}</td><td class="n">${dec(bn.gerado)}</td><td class="n" style="color:#6d28d9">${dec(bn.compPlan)}</td><td class="n">${dec(bn.compensado)}</td><td class="n">—</td><td class="n">—</td></tr></tfoot></table>
+          <div style="font-size:6pt;color:#64748b;margin-top:.8mm;line-height:1.25">* Previsão (estimativa; deslocamento planejado, máx. 2h/dia). Saldo prev. = (gerado + banco pl.) − (comp. real. + comp. pl.); saldo efet. = gerado − comp. real. Cada mês fecha por si: saldos não se somam nem se transferem.</div></div>
         <div class="rel-box"><h2>Principais atendimentos do ano</h2>${tabelaAtend(lista, 5)}</div></div>
-      <div class="rel-foot"><span>Emitido em ${emissao()}</span><span>Período de referência: ${fmtDateBR(`${ano}-01-01`)} a ${fmtDateBR(`${ano}-12-31`)}</span><span>${t.comFerias ? 'Capacidade após férias · ' : ''}Meses em curso/futuros são previsão · Planejadas = estimativa (limite de 2h/dia) · não compõem o saldo</span></div></div>`;
+      <div class="rel-foot"><span>Emitido em ${emissao()}</span><span>Período de referência: ${fmtDateBR(`${ano}-01-01`)} a ${fmtDateBR(`${ano}-12-31`)}</span><span>${t.comFerias ? 'Capacidade após férias · ' : ''}Meses em curso/futuros são previsão · planejado não compõe o saldo efetivo</span></div></div>`;
   }
 
   function prepararRelatorio(tipo) { $('relatorio').innerHTML = tipo === 'anual' ? relatorioAnual() : relatorioMensal(); }

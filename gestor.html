@@ -284,6 +284,7 @@
     });
     let compensadoTotal = 0, compensadoMes = 0;
     compensacoes.forEach(c => {
+      if (c.status === 'PLANEJADA') return; // compensação só planejada não reduz o saldo efetivo (linha antiga sem status = realizada)
       const h = Number(c.horas || 8);
       compensadoTotal += h;
       if (c.data_iso && c.data_iso.slice(0, 7) === mesAtual) compensadoMes += h;
@@ -428,7 +429,7 @@
 
     const { data: assessorias } = await sb.from('assessorias')
       .select('id,owner_id,nome,cliente_nome,ativo,data,data_contratacao,prazo_encerramento_manual,programa,data_maxima_atendimento');
-    const { data: compensacoes } = await sb.from('compensacoes').select('owner_id,data_iso,horas');
+    const { data: compensacoes } = await sb.from('compensacoes').select('owner_id,data_iso,horas,status');
     const { data: colaboracoes } = await sb.from('assessoria_colaboradores').select('assessoria_id,colaborador_id');
     // Diagnóstico entra na meta de alocação (ativo=planejado, consolidado=
     // realizado) — busca única de todos os consultores, igual compensações/

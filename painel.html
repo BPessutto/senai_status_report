@@ -35,6 +35,8 @@
   .cal-empty{background:transparent}
   .cal-today{outline:2px solid var(--blue);outline-offset:-2px;font-weight:800}
   .cal-compensacao{background:var(--compbg);color:var(--comp);cursor:pointer;font-weight:700}
+  /* compensação PLANEJADA (ainda não confirmada): mesmo violeta, mas só contorno tracejado */
+  .cal-compensacao-plan{background:#fff;color:var(--comp);cursor:pointer;font-weight:700;outline:2px dashed var(--comp);outline-offset:-3px}
   .cal-feriado{background:#fef3c7;color:#92400e;cursor:pointer;font-weight:700}
   .cal-arquivada{background:#e2e8f0;color:#64748b;cursor:pointer;font-weight:700}
   .cal-cell:not(.cal-empty):not(.cal-head):hover{filter:brightness(.95)}
@@ -56,6 +58,11 @@
   .banco-atencao{background:var(--amberbg);color:var(--amber)}
   .banco-vencido{background:#fde2e1;color:var(--danger)}
   .banco-aviso{font-size:12px;color:var(--danger);font-weight:700;margin-top:6px}
+  .banco-grade{display:grid;grid-template-columns:1fr auto;gap:3px 12px;font-size:12.5px;color:var(--muted);margin-bottom:8px}
+  .banco-grade b{color:var(--navy);text-align:right;font-variant-numeric:tabular-nums}
+  .banco-grade .destaque{border-top:1px solid var(--border);padding-top:4px}
+  .banco-msg{font-size:12.5px;font-weight:800;padding:7px 10px;border-radius:var(--radius-sm);margin-bottom:6px}
+  .banco-est{font-size:11px;color:var(--muted);line-height:1.4}
   .consultores-hint{font-size:11px;color:var(--muted);margin:-4px 0 8px}
   .consultores-lista{border:1px solid var(--border);border-radius:8px;max-height:160px;overflow-y:auto;padding:4px}
   .consultores-lista label{display:flex;align-items:center;gap:8px;padding:7px 8px;font-size:13px;font-weight:400;text-transform:none;letter-spacing:normal;color:var(--text);cursor:pointer}
@@ -253,6 +260,7 @@
   import { showActionPanel } from './js/action-panel.js';
   import { statusLabel, statusEncerrado, resumoHoras, estadoDoDia } from './js/treinamentos.js';
   import { abrirFormTreinamento } from './js/treinamento-form.js';
+  import { montarAtendimentos, bancoMensal, compPlanejada, compRealizada } from './js/meu-dashboard.js';
 
   const grid = document.getElementById('grid');
   const emptyState = document.getElementById('empty-state');
@@ -1008,7 +1016,7 @@
     });
 
     let compensadoTotal = 0, compensadoMes = 0;
-    compensacoesList.forEach(c => {
+    compensacoesList.filter(compRealizada).forEach(c => { // planejada não reduz o saldo efetivo
       const h = Number(c.horas || 8);
       compensadoTotal += h;
       if (c.data_iso && c.data_iso.slice(0, 7) === mesAtual) compensadoMes += h;
@@ -1021,18 +1029,35 @@
     return { geradoMes, geradoTotal, compensadoMes, saldoTotal, saldoAnterior, mesAtual };
   }
 
-  function bancoDeHorasNoteHtml(){
+  // Banco do mês do dia clicado — MESMA conta do Meu Dashboard (js/meu-dashboard.js).
+  function bancoDoMesDe(iso){
+    const hoje = todayISO();
+    const todas = [...ownedAssessoriasSorted, ...arquivadasParaCalendario, ...colaboracaoAssessoriasSorted, ...colaboracaoArquivadasParaCalendario];
+    const atend = montarAtendimentos({ userId: effectiveUserId, assessorias: todas, hoje });
+    const ano = Number(iso.slice(0, 4)), mes = Number(iso.slice(5, 7));
+    return { ano, mes, m: bancoMensal(atend, compensacoesList, ano, hoje).meses[mes - 1] };
+  }
+  const fh = (n) => `${(Math.round(Number(n) * 100) / 100).toLocaleString('pt-BR', { maximumFractionDigits: 2 })}h`;
+  function bancoDeHorasNoteHtml(iso){
+    const { ano, mes, m } = bancoDoMesDe(iso || todayISO());
     const b = computeBancoDeHoras();
-    const [ano, mes] = b.mesAtual.split('-');
-    const nomeMes = MONTH_NAMES[Number(mes) - 1];
-    const statusClass = b.saldoTotal <= 0 ? 'banco-ok' : (b.saldoAnterior > 0 ? 'banco-vencido' : 'banco-atencao');
+    const msg = m.faltaPlanejar > 0
+      ? `<div class="banco-msg banco-atencao">Faltam planejar ${fh(m.faltaPlanejar)} de compensação neste mês.</div>`
+      : (m.excessoPlanejado > 0 ? `<div class="banco-msg banco-vencido">Excesso de ${fh(m.excessoPlanejado)} em compensação planejada (acima do banco esperado).</div>`
+        : (m.bancoProjetado + m.compProjetada > 0 ? '<div class="banco-msg banco-ok">Banco do mês totalmente coberto.</div>' : ''));
     return `
-      <div class="banco-linha">${nomeMes}/${ano}</div>
-      <div class="banco-linha-item">Gerado: ${b.geradoMes}h</div>
-      <div class="banco-linha-item">Compensado: ${b.compensadoMes}h</div>
-      <div class="banco-linha-item">Acumulado: ${b.geradoTotal}h</div>
-      <div class="banco-saldo ${statusClass}">Saldo: ${b.saldoTotal}h${b.saldoTotal > 0 ? ' a compensar' : ''}</div>
-      ${b.saldoAnterior > 0 ? `<div class="banco-aviso">⚠ ${b.saldoAnterior}h desse saldo vêm de meses anteriores — regularize o quanto antes.</div>` : ''}
+      <div class="banco-note-title">Banco de horas — ${MONTH_NAMES[mes - 1]}/${ano}</div>
+      <div class="banco-grade">
+        <span>Banco planejado*</span><b>${fh(m.planejado)}</b>
+        <span>Banco gerado</span><b>${fh(m.gerado)}</b>
+        <span>Compensações planejadas</span><b>${fh(m.compPlan)}</b>
+        <span>Compensações realizadas</span><b>${fh(m.compensado)}</b>
+        <span class="destaque">Saldo projetado*</span><b class="destaque">${fh(m.saldoProjetado)}</b>
+        <span>Saldo efetivo</span><b>${fh(m.saldo)}</b>
+      </div>
+      ${msg}
+      <div class="banco-est">* Estimativa: deslocamento planejado, no máximo 2h por dia. O saldo efetivo só muda quando a compensação é confirmada como realizada.</div>
+      ${b.saldoAnterior > 0 ? `<div class="banco-aviso">⚠ ${b.saldoAnterior}h do saldo acumulado vêm de meses anteriores — regularize o quanto antes.</div>` : ''}
     `;
   }
 
@@ -1135,8 +1160,9 @@
           `Consultores: A definir`
         ].join('\n');
       } else if (comp) {
-        cls += ' cal-compensacao';
-        title = `Compensação (${comp.horas || 8}h)${comp.motivo ? ': ' + comp.motivo : ''}`;
+        const plan = compPlanejada(comp);
+        cls += plan ? ' cal-compensacao-plan' : ' cal-compensacao';
+        title = `Compensação ${plan ? 'planejada' : 'realizada'} (${comp.horas || 8}h)${comp.motivo ? ': ' + comp.motivo : ''}`;
       } else if (feriado) {
         cls += ' cal-feriado';
         title = `Feriado ${feriado.tipo}: ${feriado.nome}`;
@@ -1176,6 +1202,7 @@
     const legenda = document.getElementById('calendario-legenda');
     legenda.innerHTML = [...ownedAssessoriasSorted, ...colaboracaoAssessoriasSorted].map(a => `<span><i style="background:${colorForIndex(colorMap.get(a.id) || 0)}"></i>${escapeAttr(a.nome)}${a.cliente_nome ? ' – ' + escapeAttr(a.cliente_nome) : ''}</span>`).join('')
       + `<span><i style="background:var(--compbg)"></i>Compensação</span>`
+      + (compensacoesList.some(compPlanejada) ? `<span><i style="background:#fff;outline:2px dashed var(--comp);outline-offset:-2px"></i>Compensação planejada</span>` : '')
       + `<span><i style="background:#fef3c7"></i>Feriado</span>`
       + ((arquivadasParaCalendario.length || colaboracaoArquivadasParaCalendario.length) ? `<span><i style="background:#e2e8f0"></i>Encerrada (arquivada)</span>` : '')
       + ((diagnosticos.length || diagnosticosArquivados.length) ? `<span><i style="background:#0d9488;border-radius:50%"></i>Diagnóstico</span>` : '')
@@ -1248,6 +1275,7 @@
       return;
     }
     const comp = compensacaoNoDia(iso);
+    if (comp && compPlanejada(comp)) { await gerenciarCompensacaoPlanejada(comp, iso); return; }
     if (comp) {
       const confirmado = await showActionPanel({
         title: 'Remover compensação?',
@@ -1345,30 +1373,33 @@
         { label:'Marcar feriado municipal', style:'primary', value:'feriado' },
         { label:'Cancelar', style:'ghost', value:'cancel' }
       ],
-      note: `<div class="banco-note-title">Banco de Horas Para Compensação</div>${bancoDeHorasNoteHtml()}`
+      note: bancoDeHorasNoteHtml(iso)
     });
     if (!escolha || escolha.action === 'cancel') return;
 
     if (escolha.action === 'compensacao') {
+      // Futuro: o natural é PLANEJAR; hoje/passado: registrar como REALIZADA (fluxo de sempre).
+      const futuro = iso > todayISO();
       const result = await showActionPanel({
         title: 'Marcar compensação',
         subtitle: fmtDateBR(iso),
         fields: [
           { id:'horas', label:'Quantas horas compensa nesse dia?', type:'number', value:'8' },
-          { id:'motivo', label:'Motivo (opcional)', type:'text', placeholder:'Ex.: deslocamento acumulado' }
+          { id:'motivo', label:'Observação (opcional)', type:'text', placeholder:'Ex.: deslocamento acumulado' }
         ],
-        actions: [
-          { label:'Marcar compensação', style:'primary', value:'ok' },
-          { label:'Cancelar', style:'ghost', value:'cancel' }
-        ]
+        actions: futuro
+          ? [{ label:'Planejar compensação', style:'primary', value:'PLANEJADA' }, { label:'Já realizada', style:'ghost', value:'REALIZADA' }, { label:'Cancelar', style:'ghost', value:'cancel' }]
+          : [{ label:'Registrar como realizada', style:'primary', value:'REALIZADA' }, { label:'Apenas planejar', style:'ghost', value:'PLANEJADA' }, { label:'Cancelar', style:'ghost', value:'cancel' }],
+        note: bancoDeHorasNoteHtml(iso)
       });
-      if (!result || result.action !== 'ok') return;
+      if (!result || (result.action !== 'PLANEJADA' && result.action !== 'REALIZADA')) return;
       const horas = Number(String(result.values.horas).trim().replace(',','.'));
       if (!Number.isFinite(horas) || horas <= 0) { alert('Informe um número de horas válido.'); return; }
       const { data: novaComp, error } = await sb.from('compensacoes').insert({
         owner_id: effectiveUserId,
         data_iso: iso,
         horas,
+        status: result.action,
         motivo: result.values.motivo.trim() || null
       }).select().single();
       if (error) { alert('Não foi possível marcar a compensação: ' + error.message); return; }
@@ -1397,6 +1428,50 @@
     if (error) { alert('Não foi possível marcar o feriado: ' + error.message); return; }
     feriadosMunicipaisList.push(novoFeriado);
     renderCalendario();
+  }
+
+  // Compensação PLANEJADA: confirmar (vira REALIZADA na MESMA linha), editar ou cancelar.
+  async function gerenciarCompensacaoPlanejada(comp, iso){
+    const r = await showActionPanel({
+      title: 'Compensação planejada',
+      subtitle: `${fmtDateBR(iso)} · ${comp.horas || 8}h${comp.motivo ? ' — ' + escapeAttr(comp.motivo) : ''}`,
+      actions: [
+        { label:'Confirmar realização', style:'primary', value:'confirmar' },
+        { label:'Editar horas/observação', style:'ghost', value:'editar' },
+        { label:'Cancelar planejamento', style:'danger', value:'cancelar' },
+        { label:'Fechar', style:'ghost', value:'fechar' }
+      ],
+      note: bancoDeHorasNoteHtml(iso)
+    });
+    if (!r) return;
+    if (r.action === 'confirmar') {
+      const { data, error } = await sb.from('compensacoes').update({ status: 'REALIZADA' }).eq('id', comp.id).eq('status', 'PLANEJADA').select().single();
+      if (error) { alert('Não foi possível confirmar: ' + error.message); return; }
+      compensacoesList = compensacoesList.map(c => c.id === comp.id ? data : c);
+      renderCalendario();
+    } else if (r.action === 'editar') {
+      const ed = await showActionPanel({
+        title: 'Editar compensação planejada',
+        subtitle: fmtDateBR(iso),
+        fields: [
+          { id:'horas', label:'Quantas horas compensa nesse dia?', type:'number', value:String(comp.horas || 8) },
+          { id:'motivo', label:'Observação (opcional)', type:'text', value: comp.motivo || '' }
+        ],
+        actions: [{ label:'Salvar alterações', style:'primary', value:'ok' }, { label:'Cancelar', style:'ghost', value:'cancel' }]
+      });
+      if (!ed || ed.action !== 'ok') return;
+      const horas = Number(String(ed.values.horas).trim().replace(',','.'));
+      if (!Number.isFinite(horas) || horas <= 0) { alert('Informe um número de horas válido.'); return; }
+      const { data, error } = await sb.from('compensacoes').update({ horas, motivo: ed.values.motivo.trim() || null }).eq('id', comp.id).eq('status', 'PLANEJADA').select().single();
+      if (error) { alert('Não foi possível salvar: ' + error.message); return; }
+      compensacoesList = compensacoesList.map(c => c.id === comp.id ? data : c);
+      renderCalendario();
+    } else if (r.action === 'cancelar') {
+      const { error } = await sb.from('compensacoes').delete().eq('id', comp.id).eq('status', 'PLANEJADA');
+      if (error) { alert('Não foi possível cancelar: ' + error.message); return; }
+      compensacoesList = compensacoesList.filter(c => c.id !== comp.id);
+      renderCalendario();
+    }
   }
 
   function planningBlockReasonPainel(iso, assessoriaAtualId){
