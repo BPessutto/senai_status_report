@@ -14,7 +14,7 @@
 .rv-info dt{font-size:7pt;font-weight:800;text-transform:uppercase;letter-spacing:.35px;color:#5b6b7d}
 .rv-info dd{margin:1px 0 0;font-size:9.5pt;font-weight:700;color:#0f2a4a;overflow-wrap:anywhere}
 .rv-kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:0 0 10px}
-.rv-kpi{border:1px solid #d5deea;border-top:3px solid #2f75b5;border-radius:6px;padding:6px 9px}
+.rv-kpi{border:1px solid #d5deea;border-radius:6px;padding:6px 9px}
 .rv-kpi small{display:block;font-size:7pt;font-weight:800;text-transform:uppercase;letter-spacing:.3px;color:#5b6b7d}
 .rv-kpi strong{display:block;font-size:14pt;color:#003b71;line-height:1.2}
 .rv-kpi span{font-size:7.5pt;color:#5b6b7d}
@@ -43,7 +43,7 @@
 
 .rv-sec{margin-top:12px}
 .rv-keep{break-inside:avoid;page-break-inside:avoid}
-.rv-sec h2{margin:0 0 5px;font-size:9.5pt;text-transform:uppercase;letter-spacing:.4px;color:#003b71;border-left:4px solid #2f75b5;padding-left:7px}
+.rv-sec h2{margin:0 0 5px;font-size:9.5pt;text-transform:uppercase;letter-spacing:.4px;color:#003b71;border-bottom:1px solid #9fbfe6;padding-bottom:2px}
 .rv-tot-wrap{display:flex;gap:12px;align-items:flex-start}
 .rv-tot-wrap>table{flex:1 1 0;min-width:0}
 .rv-t-mini th{font-size:7.8pt}
