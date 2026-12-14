@@ -231,9 +231,9 @@ export function htmlCalendarioPlanejamento(grupos) {
   let [a, m] = [Number(datas[0].slice(0, 4)), Number(datas[0].slice(5, 7)) - 1];
   const [af, mf] = [Number(datas[datas.length - 1].slice(0, 4)), Number(datas[datas.length - 1].slice(5, 7)) - 1];
   while (a < af || (a === af && m <= mf)) { meses.push(calendarioMes(a, m, porDia)); m++; if (m > 11) { m = 0; a++; } }
-  return `<div class="cal-legenda"><span><i class="c-real"></i>Realizada</span><span><i class="c-plan"></i>Planejada</span><span><i class="c-atr"></i>Atrasada (sem registro)</span>
-    <span class="cal-dica">Em cada dia: horas previstas e etapa. Datas sem cor não têm visita planejada.</span></div>
-    <div class="cal-grade">${meses.join('')}</div>`;
+  return `<div class="cal-grade">${meses.join('')}</div>
+    <div class="cal-legenda"><span><i class="c-real"></i>Realizada</span><span><i class="c-plan"></i>Planejada</span><span><i class="c-atr"></i>Atrasada (sem registro)</span>
+    <span class="cal-dica">Em cada dia: horas previstas e etapa. Datas sem cor não têm visita planejada.</span></div>`;
 }
 
 // ---------- HTML ----------
@@ -380,5 +380,6 @@ export function htmlRelatorioPlanejamento(state, ctx) {
       ['Deslocamento previsto', fmtH(t.desloc)],
       ['Carga: realizado + pendente', `${fmtH(totalReal + S.Planejada.horas)}`, `de ${fmtH(state.totalPrevisto)} previstas`]
     ])}
-    ${corpo}${totais}</div>`;
+    ${blocoGraficos(state)}
+    ${corpo}${totais}${resumoFases(state)}</div>`;
 }

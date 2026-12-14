@@ -171,3 +171,8 @@ test('relatório de realizadas volta a trazer os gráficos de barras e de progre
   const m = htmlRelatorioRealizadas(defaultStateMover(200), ctx());
   assert.equal((m.match(/class="rv-gauge"/g) || []).length, 9);
 });
+
+test('planejamento também traz os gráficos e o resumo das fases', () => {
+  const h = htmlRelatorioPlanejamento(defaultState('EPP'), ctx());
+  assert.match(h, /Horas previstas x realizadas por fase/); assert.match(h, /Progresso por fase/); assert.match(h, /Resumo das fases/);
+});

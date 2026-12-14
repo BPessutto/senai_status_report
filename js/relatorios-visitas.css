@@ -79,7 +79,7 @@
 .rv-gauge-h{font-size:7.5pt;color:#5b6b7d;white-space:nowrap}
 
 /* calendário do planejamento */
-.cal-legenda{display:flex;gap:14px;align-items:center;margin:2px 0 8px;font-size:8.5pt;color:#334155}
+.cal-legenda{display:flex;gap:14px;align-items:center;margin:8px 0 2px;font-size:8.5pt;color:#334155}
 .cal-legenda span{display:inline-flex;align-items:center;gap:5px}
 .cal-legenda i{width:12px;height:12px;border-radius:3px;display:inline-block;border:1px solid}
 .cal-dica{margin-left:auto;font-size:7.8pt;color:#64748b}
