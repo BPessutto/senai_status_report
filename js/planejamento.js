@@ -58,6 +58,37 @@ export function textoConsultores(lista) {
   return lista.map(c => `${c.nome} (${fh(c.horas)})`).join(', ');
 }
 
+const fmtHoras = h => String(arred2(h)).replace('.', ',') + 'h';
+
+// Deslocamento de UMA visita (campo deslocamentoHoras, nunca horas de
+// atendimento). Ausente/inválido = 0.
+export function deslocamentoDaEntrada(entrada) {
+  const d = Number(entrada && entrada.deslocamentoHoras);
+  return Number.isFinite(d) && d > 0 ? d : 0;
+}
+
+// Linhas de tooltip "Deslocamento" e "Consultores" para as visitas de uma data
+// de uma assessoria. `tipo` = 'realizada' | 'planejada' (planejado é marcado
+// como "previsto"). O deslocamento é por visita — cada consultor da visita
+// faz o mesmo trajeto, então a data soma UMA vez por visita, nunca por
+// consultor. Com mais de uma visita na data, cada uma aparece em linha
+// própria (nenhuma é escondida) e o total do dia é a soma delas.
+export function linhasTooltipVisitas(entradas, tipo, ownerId, nomeDe) {
+  const lista = entradas || [];
+  const sufixo = tipo === 'planejada' ? ' (previsto)' : '';
+  const total = arred2(lista.reduce((s, e) => s + deslocamentoDaEntrada(e), 0));
+  const linhas = [`Deslocamento por dia: ${fmtHoras(total)}${sufixo}`];
+  if (lista.length <= 1) {
+    linhas.push(`Consultores: ${textoConsultores(consultoresDaData(lista, ownerId, nomeDe))}`);
+    return linhas;
+  }
+  linhas.push(`Visitas nesta data: ${lista.length}`);
+  lista.forEach((e, i) => {
+    linhas.push(`Visita ${i + 1}: ${textoConsultores(consultoresDaData([e], ownerId, nomeDe))} — deslocamento ${fmtHoras(deslocamentoDaEntrada(e))}${sufixo}`);
+  });
+  return linhas;
+}
+
 export function somaHoras(participantes) {
   return arred2((participantes || []).reduce((s, p) => s + Number(p.horas || 0), 0));
 }

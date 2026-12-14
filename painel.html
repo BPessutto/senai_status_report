@@ -260,7 +260,7 @@
   import { showActionPanel } from './js/action-panel.js';
   import { statusLabel, statusEncerrado, resumoHoras, estadoDoDia } from './js/treinamentos.js';
   import { abrirFormTreinamento } from './js/treinamento-form.js';
-  import { consultoresDaData, textoConsultores } from './js/planejamento.js';
+  import { linhasTooltipVisitas } from './js/planejamento.js';
   import { montarAtendimentos, bancoMensal, compPlanejada, compRealizada } from './js/meu-dashboard.js';
 
   const grid = document.getElementById('grid');
@@ -1090,7 +1090,7 @@
       const actual = (d.visitas||[]).filter(v => v.dataISO === iso).reduce((s,v) => s + Number(v.horasNoDia||0), 0);
       if (actual > 0) return { assessoria: a, tipo: 'realizada', horas: actual, readonly: false, entradas: (d.visitas||[]).filter(v => v.dataISO === iso), ownerId: a.owner_id };
       const planejada = (d.visitasPlanejadas||[]).find(p => p.dataISO === iso);
-      if (planejada) return { assessoria: a, tipo: 'planejada', horas: planejada.horas, entrada: planejada, readonly: false, entradas: [planejada], ownerId: a.owner_id };
+      if (planejada) return { assessoria: a, tipo: 'planejada', horas: planejada.horas, entrada: planejada, readonly: false, entradas: (d.visitasPlanejadas||[]).filter(p => p.dataISO === iso), ownerId: a.owner_id };
     }
     for (const a of colaboracaoAssessoriasSorted) {
       const d = a.data || {};
@@ -1099,7 +1099,7 @@
       const planejadas = (d.visitasPlanejadas || []).filter(p => p.dataISO === iso);
       for (const p of planejadas) {
         const minha = minhaFatia(p);
-        if (minha != null) return { assessoria: a, tipo: 'planejada', horas: minha, entrada: p, readonly: true, entradas: [p], ownerId: a.owner_id };
+        if (minha != null) return { assessoria: a, tipo: 'planejada', horas: minha, entrada: p, readonly: true, entradas: (d.visitasPlanejadas||[]).filter(x => x.dataISO === iso), ownerId: a.owner_id };
       }
     }
     return null;
@@ -1157,8 +1157,7 @@
           `Horas Totais: ${totalPrevisto}h`,
           `Horário: 08h00 - 17h00`,
           `Carga horária: ${info.horas}h`,
-          `Deslocamento por dia: 00`,
-          `Consultores: ${textoConsultores(consultoresDaData(info.entradas, info.ownerId, nomeDoConsultor))}`
+          ...linhasTooltipVisitas(info.entradas, info.tipo, info.ownerId, nomeDoConsultor)
         ].join('\n');
       } else if (comp) {
         const plan = compPlanejada(comp);
