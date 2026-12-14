@@ -110,12 +110,14 @@ export function calcularPlanejamento(state, ctx) {
   const entradas = [...(state.visitasPlanejadas || [])].sort(porData);
   const grupos = entradas.map(p => {
     const situacao = situacaoPlanejada(p, realizadasSet, ctx.hojeISO);
-    let etapa, estimada = false;
-    if (p.etapaId) etapa = etapaNome(state, p.etapaId);
-    else if (situacao === 'Realizada') etapa = etapasDaVisita(state, visitaPorData.get(p.dataISO));
-    else if (tagPorData[p.dataISO]) { etapa = etapaNome(state, tagPorData[p.dataISO]); estimada = true; }
+    let etapa, estimada = false, idCurta = null;
+    if (p.etapaId) { etapa = etapaNome(state, p.etapaId); idCurta = p.etapaId; }
+    else if (situacao === 'Realizada') { const v = visitaPorData.get(p.dataISO); etapa = etapasDaVisita(state, v); idCurta = v.primaryEtapaId || Object.keys(v.etapaSnapshots || {})[0] || null; }
+    else if (tagPorData[p.dataISO]) { etapa = etapaNome(state, tagPorData[p.dataISO]); estimada = true; idCurta = tagPorData[p.dataISO]; }
     else etapa = '—';
-    return { entrada: p, situacao, etapa, estimada, desloc: Number(p.deslocamentoHoras || 0), horas: horasDaEntrada(p), parts: participacoes(p, ctx) };
+    const ref = idCurta && (state.etapas || []).find(x => x.id === idCurta);
+    const etapaCurta = ref ? String(ref.curto || ref.id) : (idCurta || '');
+    return { entrada: p, situacao, etapa, etapaCurta, estimada, desloc: Number(p.deslocamentoHoras || 0), horas: horasDaEntrada(p), parts: participacoes(p, ctx) };
   });
   const SIT = ['Realizada', 'Planejada', 'Atrasada'];
   const porSituacao = Object.fromEntries(SIT.map(s => [s, { visitas: 0, horas: 0, desloc: 0 }]));
@@ -141,6 +143,97 @@ export function calcularPlanejamento(state, ctx) {
     },
     periodo: grupos.length ? [grupos[0].entrada.dataISO, grupos[grupos.length - 1].entrada.dataISO] : null
   };
+}
+
+
+// ---------- gráficos (mesmos do relatório anterior: barras previsto × realizado e progresso por fase) ----------
+const fmtPct = x => (x * 100).toFixed(1).replace('.', ',');
+export function graficoBarrasFases(state) {
+  const etapas = state.etapas || [];
+  const w = 420, h = 190, padL = 34, padB = 26, padT = 14, padR = 8;
+  const chartW = w - padL - padR, chartH = h - padT - padB;
+  const maxVal = Math.max(...etapas.map(e => Number(e.prev) || 0), ...etapas.map(e => Number(e.real) || 0), 1) * 1.15;
+  const n = Math.max(etapas.length, 1);
+  const groupW = chartW / n, barW = groupW * 0.30, gap = groupW * 0.08;
+  let grid = '', bars = '', labels = '';
+  for (let i = 0; i <= 4; i++) {
+    const val = (maxVal / 4) * i;
+    const y = padT + chartH - (val / maxVal) * chartH;
+    grid += `<line x1="${padL}" y1="${y.toFixed(1)}" x2="${padL + chartW}" y2="${y.toFixed(1)}" stroke="#e5ebf3" stroke-width="1"/>`;
+    grid += `<text x="${padL - 6}" y="${(y + 3).toFixed(1)}" font-size="8" fill="#64748b" text-anchor="end">${Math.round(val)}</text>`;
+  }
+  etapas.forEach((e, i) => {
+    const gx = padL + i * groupW;
+    const prevH = (Number(e.prev) / maxVal) * chartH, realH = (Number(e.real) / maxVal) * chartH;
+    const xPrev = gx + gap, xReal = xPrev + barW + gap * 0.6;
+    bars += `<rect x="${xPrev.toFixed(1)}" y="${(padT + chartH - prevH).toFixed(1)}" width="${barW.toFixed(1)}" height="${prevH.toFixed(1)}" fill="#d9e2ec"/>`;
+    bars += `<rect x="${xReal.toFixed(1)}" y="${(padT + chartH - realH).toFixed(1)}" width="${barW.toFixed(1)}" height="${realH.toFixed(1)}" fill="#2f75b5"/>`;
+    labels += `<text x="${(gx + groupW / 2).toFixed(1)}" y="${padT + chartH + 15}" font-size="9" fill="#17365d" text-anchor="middle" font-weight="700">${esc(String(e.curto || e.id).replace('Fase ', 'F'))}</text>`;
+  });
+  return `<svg viewBox="0 0 ${w} ${h}" width="100%" height="${h}" xmlns="http://www.w3.org/2000/svg">${grid}
+    <line x1="${padL}" y1="${padT + chartH}" x2="${padL + chartW}" y2="${padT + chartH}" stroke="#17365d" stroke-width="1.2"/>${bars}${labels}</svg>`;
+}
+export function graficoProgressoFases(state) {
+  const radius = 26, circ = 2 * Math.PI * radius;
+  const etapas = state.etapas || [];
+  return `<div class="rv-gauges rv-g${etapas.length > 4 ? 3 : 2}">${etapas.map(e => {
+    const pct = Number(e.prev) > 0 ? Number(e.real) / Number(e.prev) : 0;
+    const off = circ * (1 - Math.max(0, Math.min(1, pct)));
+    return `<div class="rv-gauge">
+      <svg viewBox="0 0 64 64" role="img" aria-label="${esc(e.curto)}: ${fmtPct(pct)}%"><circle cx="32" cy="32" r="${radius}" fill="none" stroke="#e5ebf3" stroke-width="7"/>
+        <circle cx="32" cy="32" r="${radius}" fill="none" stroke="#4b78b8" stroke-width="7" stroke-linecap="round" stroke-dasharray="${circ.toFixed(2)}" stroke-dashoffset="${off.toFixed(2)}" transform="rotate(-90 32 32)"/></svg>
+      <div><div class="rv-gauge-l">${esc(e.curto)}</div><div class="rv-gauge-v">${fmtPct(pct)}%</div><div class="rv-gauge-h">${fmtH(e.real)} de ${fmtH(e.prev)}</div></div></div>`;
+  }).join('')}</div>`;
+}
+function blocoGraficos(state) {
+  return `<div class="rv-charts rv-keep">
+    <div class="rv-chart-box"><div class="rv-chart-title">Horas previstas x realizadas por fase</div>${graficoBarrasFases(state)}
+      <div class="rv-legend"><span><i style="background:#d9e2ec"></i>Previsto</span><span><i style="background:#2f75b5"></i>Realizado</span></div></div>
+    <div class="rv-chart-box"><div class="rv-chart-title">Progresso por fase</div>${graficoProgressoFases(state)}</div></div>`;
+}
+
+// ---------- calendário do planejamento ----------
+const MESES = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
+const DIAS = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'];
+function calendarioMes(ano, mes, porDia) {
+  const primeiro = new Date(Date.UTC(ano, mes, 1)).getUTCDay();
+  const dias = new Date(Date.UTC(ano, mes + 1, 0)).getUTCDate();
+  const celulas = [];
+  for (let i = 0; i < primeiro; i++) celulas.push('<td class="vz"></td>');
+  for (let d = 1; d <= dias; d++) {
+    const iso = `${ano}-${String(mes + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+    const x = porDia.get(iso);
+    const dow = (primeiro + d - 1) % 7;
+    const fim = dow === 0 || dow === 6 ? ' fim' : '';
+    celulas.push(x
+      ? `<td class="dia ${x.cls}${fim}"><b>${d}</b><span>${fmtH(x.horas)}</span><em>${esc(x.etapa)}</em></td>`
+      : `<td class="dia${fim}"><b>${d}</b></td>`);
+  }
+  while (celulas.length % 7) celulas.push('<td class="vz"></td>');
+  const linhas = [];
+  for (let i = 0; i < celulas.length; i += 7) linhas.push(`<tr>${celulas.slice(i, i + 7).join('')}</tr>`);
+  const doMes = [...porDia.entries()].filter(([iso]) => iso.startsWith(`${ano}-${String(mes + 1).padStart(2, '0')}`)).map(([, x]) => x);
+  const horas = arred2(doMes.reduce((s, x) => s + x.horas, 0));
+  return `<div class="cal-mes"><div class="cal-mes-t"><span>${MESES[mes]} ${ano}</span><small>${doMes.length} visita(s) · ${fmtH(horas)}</small></div>
+    <table class="cal"><thead><tr>${DIAS.map(x => `<th>${x}</th>`).join('')}</tr></thead><tbody>${linhas.join('')}</tbody></table></div>`;
+}
+export function htmlCalendarioPlanejamento(grupos) {
+  const cls = { Realizada: 'c-real', Planejada: 'c-plan', Atrasada: 'c-atr' };
+  const porDia = new Map();
+  grupos.forEach(g => {
+    const iso = g.entrada.dataISO;
+    const etapa = (g.etapaCurta || '') + (g.estimada ? '*' : '');
+    if (porDia.has(iso)) { const x = porDia.get(iso); x.horas += g.horas; return; } // mesma data: soma as horas, mantém a 1ª situação
+    porDia.set(iso, { cls: cls[g.situacao], horas: g.horas, etapa });
+  });
+  const meses = [];
+  const datas = [...porDia.keys()].sort();
+  let [a, m] = [Number(datas[0].slice(0, 4)), Number(datas[0].slice(5, 7)) - 1];
+  const [af, mf] = [Number(datas[datas.length - 1].slice(0, 4)), Number(datas[datas.length - 1].slice(5, 7)) - 1];
+  while (a < af || (a === af && m <= mf)) { meses.push(calendarioMes(a, m, porDia)); m++; if (m > 11) { m = 0; a++; } }
+  return `<div class="cal-legenda"><span><i class="c-real"></i>Realizada</span><span><i class="c-plan"></i>Planejada</span><span><i class="c-atr"></i>Atrasada (sem registro)</span>
+    <span class="cal-dica">Em cada dia: horas previstas e etapa. Datas sem cor não têm visita planejada.</span></div>
+    <div class="cal-grade">${meses.join('')}</div>`;
 }
 
 // ---------- HTML ----------
@@ -249,6 +342,7 @@ export function htmlRelatorioRealizadas(state, ctx) {
       ['Progresso da carga', pct],
       ['Deslocamento', fmtH(t.desloc), 'fora da carga horária']
     ])}
+    ${blocoGraficos(state)}
     ${corpo}${totais}${resumoFases(state)}${ctx.incluirEntregaveis ? listaEntregaveis(state) : ''}</div>`;
 }
 
@@ -256,21 +350,12 @@ export function htmlRelatorioPlanejamento(state, ctx) {
   const r = calcularPlanejamento(state, ctx);
   const t = r.totais;
   const S = t.porSituacao;
-  const cls = { Realizada: 'sit-real', Planejada: 'sit-plan', Atrasada: 'sit-atr' };
   let corpo;
   if (!r.grupos.length) {
     corpo = '<p class="rv-vazio">Nenhuma visita planejada registrada até o momento.</p>';
   } else {
-    const tabelas = r.grupos.map(g => g.parts.map(p => `<tr>
-        <td class="c">${fmtDateBR(g.entrada.dataISO)}</td>
-        <td class="l">${esc(g.etapa)}${g.estimada ? ' <span class="est" title="Etapa estimada pelo cronograma do sistema">*</span>' : ''}</td>
-        <td class="l">${esc(p.nome)}</td>
-        <td class="n">${fmtH(p.horas)}</td>
-        <td class="n">${g.desloc > 0 ? fmtH(g.desloc) : '—'}</td>
-        <td class="c"><span class="sit ${cls[g.situacao]}">${g.situacao}</span></td></tr>`).join('')).map(rows => `<tbody>${rows}</tbody>`).join('');
-    corpo = `<table class="rv-t rv-main rv-plan"><colgroup><col style="width:12%"><col style="width:30%"><col style="width:22%"><col style="width:11%"><col style="width:13%"><col style="width:12%"></colgroup>
-      <thead><tr><th>Data planejada</th><th class="l">Etapa</th><th class="l">Consultor</th><th>Horas previstas</th><th>Deslocamento previsto</th><th>Situação</th></tr></thead>${tabelas}</table>
-      ${r.grupos.some(g => g.estimada) ? '<p class="rv-nota">* Etapa não informada no planejamento: indicada pela projeção do cronograma do sistema (as horas planejadas preenchem as fases em ordem).</p>' : ''}`;
+    corpo = htmlCalendarioPlanejamento(r.grupos) +
+      (r.grupos.some(g => g.estimada) ? '<p class="rv-nota">* Etapa não informada no planejamento: indicada pela projeção do cronograma do sistema (as horas planejadas preenchem as fases em ordem).</p>' : '');
   }
   const equipe = t.porConsultor.length > 1 || (ctx.equipeIds || []).length > 1;
   const totais = r.grupos.length ? `

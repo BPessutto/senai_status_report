@@ -150,3 +150,24 @@ test('leitura apenas: o state não é alterado', () => {
   assert.equal(JSON.stringify(s), antes);
   assert.equal(fmtH(1.5), '1,5h');
 });
+
+test('planejamento em calendário: dias pintados por situação, um mês por bloco, sem tabela de linhas', () => {
+  const s = defaultState('EPP');
+  s.visitas = [visita('v1', '2027-02-01', 8)];
+  s.visitasPlanejadas = [plano('p1', '2027-02-01', 8, { etapaId: 'T1' }), plano('p2', '2027-02-05', 8, { etapaId: 'T1' }), plano('p3', '2027-04-20', 6, { etapaId: 'T2' })];
+  const h = htmlRelatorioPlanejamento(s, ctx());
+  assert.equal((h.match(/class="cal-mes"/g) || []).length, 3); // fev, mar (vazio), abr
+  assert.equal((h.match(/class="dia c-real/g) || []).length, 1);
+  assert.equal((h.match(/class="dia c-atr/g) || []).length, 1);
+  assert.equal((h.match(/class="dia c-plan/g) || []).length, 1);
+  assert.doesNotMatch(h, /rv-main/);
+  assert.match(h, /Fevereiro 2027/); assert.match(h, /Abril 2027/);
+});
+
+test('relatório de realizadas volta a trazer os gráficos de barras e de progresso por fase', () => {
+  const h = htmlRelatorioRealizadas(defaultState('EPP'), ctx());
+  assert.match(h, /Horas previstas x realizadas por fase/); assert.match(h, /Progresso por fase/);
+  assert.equal((h.match(/class="rv-gauge"/g) || []).length, 4);
+  const m = htmlRelatorioRealizadas(defaultStateMover(200), ctx());
+  assert.equal((m.match(/class="rv-gauge"/g) || []).length, 9);
+});

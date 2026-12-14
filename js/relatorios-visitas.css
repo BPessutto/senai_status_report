@@ -3,6 +3,8 @@
    (estiloPagina() em relatorios-visitas.js). Aqui só o conteúdo. */
 .rv{font-family:Arial,Helvetica,sans-serif;color:#1f2937;font-size:9.5pt;line-height:1.35;background:#fff}
 .rv *{box-sizing:border-box}
+/* sem isto o navegador, com "gráficos de plano de fundo" desligado (padrão), imprime cabeçalho azul com texto branco invisível */
+.rv,.rv *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .rv-head{display:grid;grid-template-columns:1fr 2.4fr 1fr;align-items:center;gap:12px;border-bottom:2.5px solid #003b71;padding-bottom:8px}
 .rv-logo-senai{height:30px;justify-self:start}
 .rv-logo-prog{height:34px;justify-self:end;max-width:100%}
@@ -59,3 +61,42 @@
 .rv-ent-card h3{margin:0 0 3px;font-size:8.8pt;color:#003b71}
 .rv-ent-card ul{margin:0;padding-left:15px;font-size:7.8pt;line-height:1.4;color:#475569}
 .rv-ent-card li.ok{color:#15803d}
+
+/* gráficos de fases */
+.rv-charts{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:0 0 10px}
+.rv-chart-box{border:1px solid #d5deea;border-radius:6px;padding:7px 10px}
+.rv-chart-title{font-size:8.5pt;font-weight:800;color:#003b71;margin-bottom:4px}
+.rv-chart-box svg{display:block}
+.rv-legend{display:flex;gap:12px;margin-top:3px;font-size:7.5pt;color:#5b6b7d}
+.rv-legend span{display:inline-flex;align-items:center;gap:4px}
+.rv-legend i{width:8px;height:8px;border-radius:2px;display:inline-block}
+.rv-gauges{display:grid;gap:0}
+.rv-g2{grid-template-columns:1fr 1fr}.rv-g3{grid-template-columns:1fr 1fr 1fr}
+.rv-gauge{display:flex;align-items:center;justify-content:center;gap:8px;padding:5px 4px;border-bottom:1px solid #edf1f6}
+.rv-gauge svg{width:46px;height:46px;flex:0 0 46px}
+.rv-gauge-l{font-size:7.5pt;font-weight:800;color:#5b6b7d;text-transform:uppercase;white-space:nowrap}
+.rv-gauge-v{font-size:13pt;font-weight:800;color:#003b71;line-height:1.05}
+.rv-gauge-h{font-size:7.5pt;color:#5b6b7d;white-space:nowrap}
+
+/* calendário do planejamento */
+.cal-legenda{display:flex;gap:14px;align-items:center;margin:2px 0 8px;font-size:8.5pt;color:#334155}
+.cal-legenda span{display:inline-flex;align-items:center;gap:5px}
+.cal-legenda i{width:12px;height:12px;border-radius:3px;display:inline-block;border:1px solid}
+.cal-dica{margin-left:auto;font-size:7.8pt;color:#64748b}
+.cal-grade{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.cal-mes{border:1px solid #d5deea;border-radius:6px;padding:6px 7px;break-inside:avoid;page-break-inside:avoid}
+.cal-mes-t{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:4px;color:#003b71}
+.cal-mes-t span{font-size:10pt;font-weight:800;text-transform:uppercase;letter-spacing:.3px}
+.cal-mes-t small{font-size:7.5pt;color:#5b6b7d}
+table.cal{width:100%;border-collapse:separate;border-spacing:2px;table-layout:fixed}
+table.cal th{font-size:7pt;color:#5b6b7d;font-weight:800;text-align:center;padding:1px 0;border:0;background:none}
+table.cal td{height:11.5mm;border:1px solid #e3e9f1;border-radius:3px;padding:1px 2px;vertical-align:top;text-align:left;line-height:1.1;position:relative;overflow:hidden}
+table.cal td.vz{border:0}
+table.cal td.fim{background:#f4f6f9}
+table.cal td b{font-size:7pt;color:#64748b;font-weight:700;display:block}
+table.cal td span{display:block;font-size:8pt;font-weight:800;text-align:center}
+table.cal td em{display:block;font-style:normal;font-size:6pt;text-align:center;opacity:.85;white-space:nowrap}
+.cal-legenda i.c-real,table.cal td.c-real{background:#cfeedc;border-color:#6bbd8c;color:#14532d}
+.cal-legenda i.c-plan,table.cal td.c-plan{background:#cfe2f8;border-color:#6f9fd8;color:#17407a}
+.cal-legenda i.c-atr,table.cal td.c-atr{background:#fde4b8;border-color:#e0a23c;color:#7a3e07}
+table.cal td.c-real b,table.cal td.c-plan b,table.cal td.c-atr b{color:inherit}
