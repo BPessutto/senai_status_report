@@ -24,6 +24,40 @@ export function fatiaDaEntrada(entrada, consultorId, ownerId) {
   return consultorId === ownerId ? Number(entrada.horasNoDia ?? entrada.horas ?? 0) : 0;
 }
 
+// Consultores efetivamente atribuídos às entradas (visitas realizadas ou
+// planejadas) de UMA data de UMA assessoria — usado nos tooltips do calendário.
+// Com participantes[]: um item por consultor (nome = snapshot gravado na
+// visita; se faltar, `nomeDe(id)`), com as horas dele. Sem participantes[] a
+// entrada é 100% do dono (mesma regra de fatiaDaEntrada). Vários itens do
+// mesmo consultor na data somam; as horas de um consultor nunca entram na
+// conta de outro. Sem ninguém atribuível devolve [] ("a definir").
+export function consultoresDaData(entradas, ownerId, nomeDe) {
+  const porId = new Map();
+  const add = (id, nome, horas) => {
+    if (!id && !nome) return;
+    const chave = id || nome;
+    const atual = porId.get(chave) || { consultorId: id || null, nome: '', horas: 0 };
+    if (!atual.nome) atual.nome = nome || (id && nomeDe ? nomeDe(id) : '') || '';
+    atual.horas = arred2(atual.horas + Number(horas || 0));
+    porId.set(chave, atual);
+  };
+  for (const e of entradas || []) {
+    if (Array.isArray(e.participantes) && e.participantes.length) {
+      for (const p of e.participantes) add(p.consultorId, p.nome, p.horas);
+    } else if (ownerId) {
+      add(ownerId, null, e.horasNoDia ?? e.horas);
+    }
+  }
+  return [...porId.values()].filter(c => c.nome);
+}
+
+// Texto da linha "Consultores:" do tooltip.
+export function textoConsultores(lista) {
+  if (!lista || !lista.length) return 'A definir';
+  const fh = h => String(arred2(h)).replace('.', ',') + 'h';
+  return lista.map(c => `${c.nome} (${fh(c.horas)})`).join(', ');
+}
+
 export function somaHoras(participantes) {
   return arred2((participantes || []).reduce((s, p) => s + Number(p.horas || 0), 0));
 }

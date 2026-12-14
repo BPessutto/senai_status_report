@@ -731,7 +731,7 @@ h1{margin:0;font-size:22px;font-weight:800}
 import { sb } from './js/supabase-client.js';
 import { requireSession, logout } from './js/session.js';
 import { STAGE_DEFINITIONS, PROJECT_SCHEMA_VERSION, applyPorteHours, computeFasePrevisoes, PRAZO_APONTAMENTO_DIAS, PRAZO_ENCERRAMENTO_DIAS, PROGRAM_CONFIG, defaultStateMover, moverTemDadosLegados } from './js/stage-template.js';
-import { classificarSelecao, criarEntradasPlanejadas, removerPlanejadasNaoRealizadas, resumoPorConsultor, somaHoras } from './js/planejamento.js';
+import { consultoresDaData, textoConsultores, classificarSelecao, criarEntradasPlanejadas, removerPlanejadasNaoRealizadas, resumoPorConsultor, somaHoras } from './js/planejamento.js';
 import { htmlRelatorioRealizadas, htmlRelatorioPlanejamento, estiloPagina } from './js/relatorios-visitas.js';
 import { WEEKDAY_LABELS, MONTH_NAMES, todayISO, fmtDateBR, buildMonthGrid, parseBRDateToISO, nationalHolidayMap, addDaysISO, diffDaysISO } from './js/calendar-utils.js';
 import { showActionPanel } from './js/action-panel.js';
@@ -1525,9 +1525,9 @@ function otherAssessoriaBusyInfo(iso){
   for(const a of outrasAssessorias){
     const d = a.data || {};
     const actual = (d.visitas||[]).filter(v => v.dataISO === iso).reduce((s,v) => s + Number(v.horasNoDia||0), 0);
-    if(actual > 0) return { nome: a.nome, clienteNome: a.cliente_nome, municipio: a.municipio, horas: actual, totalPrevisto: d.totalPrevisto };
+    if(actual > 0) return { nome: a.nome, clienteNome: a.cliente_nome, municipio: a.municipio, horas: actual, totalPrevisto: d.totalPrevisto, entradas: (d.visitas||[]).filter(v => v.dataISO === iso) };
     const planned = (d.visitasPlanejadas||[]).find(p => p.dataISO === iso);
-    if(planned) return { nome: a.nome, clienteNome: a.cliente_nome, municipio: a.municipio, horas: planned.horas, totalPrevisto: d.totalPrevisto };
+    if(planned) return { nome: a.nome, clienteNome: a.cliente_nome, municipio: a.municipio, horas: planned.horas, totalPrevisto: d.totalPrevisto, entradas: [planned] };
   }
   return null;
 }
@@ -1587,7 +1587,7 @@ function renderMonthCard(year, month){
             `Horário: 08h00 - 17h00`,
             `Carga horária: ${busy.horas}h`,
             `Deslocamento por dia: 00`,
-            `Consultores: A definir`
+            `Consultores: ${textoConsultores(consultoresDaData(busy.entradas, assessoriaRow.owner_id, nomeDoConsultor))}`
           ].join('\n')
         : comp
           ? `Compensação${comp.motivo ? ': '+comp.motivo : ''}`
