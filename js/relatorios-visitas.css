@@ -1,0 +1,61 @@
+/* Relatórios de visitas (realizadas / planejamento) — A4 paisagem, várias páginas.
+   O tamanho da página e o rodapé com paginação são injetados no momento de imprimir
+   (estiloPagina() em relatorios-visitas.js). Aqui só o conteúdo. */
+.rv{font-family:Arial,Helvetica,sans-serif;color:#1f2937;font-size:9.5pt;line-height:1.35;background:#fff}
+.rv *{box-sizing:border-box}
+.rv-head{display:grid;grid-template-columns:1fr 2.4fr 1fr;align-items:center;gap:12px;border-bottom:2.5px solid #003b71;padding-bottom:8px}
+.rv-logo-senai{height:30px;justify-self:start}
+.rv-logo-prog{height:34px;justify-self:end;max-width:100%}
+.rv-title{text-align:center}
+.rv-title h1{margin:0;font-size:17pt;letter-spacing:.3px;color:#003b71}
+.rv-sub{margin-top:2px;font-size:10.5pt;font-weight:700;color:#2f75b5;overflow-wrap:anywhere}
+.rv-info{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px 14px;margin:9px 0 8px;padding:8px 10px;border:1px solid #d5deea;border-radius:6px;background:#f6f9fd}
+.rv-info div{min-width:0}
+.rv-info dt{font-size:7pt;font-weight:800;text-transform:uppercase;letter-spacing:.35px;color:#5b6b7d}
+.rv-info dd{margin:1px 0 0;font-size:9.5pt;font-weight:700;color:#0f2a4a;overflow-wrap:anywhere}
+.rv-kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:0 0 10px}
+.rv-kpi{border:1px solid #d5deea;border-top:3px solid #2f75b5;border-radius:6px;padding:6px 9px}
+.rv-kpi small{display:block;font-size:7pt;font-weight:800;text-transform:uppercase;letter-spacing:.3px;color:#5b6b7d}
+.rv-kpi strong{display:block;font-size:14pt;color:#003b71;line-height:1.2}
+.rv-kpi span{font-size:7.5pt;color:#5b6b7d}
+.rv-vazio{margin:14px 0;padding:18px;border:1px dashed #9fb3c8;border-radius:6px;text-align:center;font-size:11pt;font-weight:700;color:#475569;background:#fafcff}
+
+.rv-t{width:100%;border-collapse:collapse;font-size:8.8pt}
+.rv-t th,.rv-t td{border:1px solid #d5deea;padding:4px 6px;text-align:center;vertical-align:top}
+.rv-t th{white-space:nowrap;background:#003b71;color:#fff;font-size:8pt;font-weight:700;text-transform:uppercase;letter-spacing:.2px;vertical-align:middle}
+.rv-t .l{text-align:left}
+.rv-t .n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.rv-t .c{white-space:nowrap}
+.rv-main{table-layout:fixed;margin-top:2px}
+.rv-main thead{display:table-header-group}
+.rv-main tbody{break-inside:avoid;page-break-inside:avoid}
+.rv-main tr{break-inside:avoid;page-break-inside:avoid}
+.rv-main td{overflow-wrap:anywhere;word-break:break-word}
+.rv-main tbody:nth-of-type(even) td{background:#f4f8fc}
+.rv-main td.ativ p{margin:0 0 3px}
+.rv-main td.ativ p:last-child{margin:0}
+.rv-main td.ativ em{color:#64748b;font-size:8pt}
+.sit{display:inline-block;padding:1px 7px;border-radius:9px;font-size:7.8pt;font-weight:800;border:1px solid}
+.sit-real{color:#15803d;background:#e8f7ee;border-color:#9bd5b1}
+.sit-plan{color:#1d4f91;background:#e8f1fb;border-color:#9fbfe6}
+.sit-atr{color:#b45309;background:#fff4e0;border-color:#f0c27a}
+.est{color:#b45309;font-weight:800}
+
+.rv-sec{margin-top:12px}
+.rv-keep{break-inside:avoid;page-break-inside:avoid}
+.rv-sec h2{margin:0 0 5px;font-size:9.5pt;text-transform:uppercase;letter-spacing:.4px;color:#003b71;border-left:4px solid #2f75b5;padding-left:7px}
+.rv-tot-wrap{display:flex;gap:12px;align-items:flex-start}
+.rv-tot-wrap>table{flex:1 1 0;min-width:0}
+.rv-t-mini th{font-size:7.8pt}
+.rv-tot th{background:#eaf1f9;color:#003b71;text-transform:none;font-size:8.8pt;text-align:left}
+.rv-tot td{font-weight:800;color:#003b71;text-align:center !important;white-space:nowrap;width:22%}
+.rv-tot-wrap>.rv-tot{flex:0 0 40%}
+.rv-t tr.tf td{background:#dbe8f6;font-weight:800;color:#003b71}
+.rv-t-mini td{white-space:normal}
+.rv-t-mini td:not(.l){text-align:center;white-space:nowrap}
+.rv-nota{margin:5px 0 0;font-size:7.8pt;color:#5b6b7d}
+.rv-entregaveis{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.rv-ent-card{border:1px solid #d5deea;border-radius:6px;padding:6px 9px;break-inside:avoid}
+.rv-ent-card h3{margin:0 0 3px;font-size:8.8pt;color:#003b71}
+.rv-ent-card ul{margin:0;padding-left:15px;font-size:7.8pt;line-height:1.4;color:#475569}
+.rv-ent-card li.ok{color:#15803d}

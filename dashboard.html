@@ -233,53 +233,7 @@ h1{margin:0;font-size:22px;font-weight:800}
   body{background:#fff}
   .no-print{display:none !important}
   #print-report{display:block !important}
-  .print-header{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:14px;border-bottom:2px solid var(--navy);padding-bottom:12px;margin-bottom:14px}
-  .print-header img{height:30px}
-  .print-header img.senai{justify-self:start}
-  .print-header img.bmp{justify-self:end}
-  .print-title{text-align:center}
-  .print-title h1{margin:0;font-size:19px;color:var(--navy)}
-  .print-title .sub{font-size:11px;color:var(--muted);margin-top:4px}
-  .print-kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:16px 0}
-  .print-kpi{border:1px solid var(--border);border-radius:8px;padding:9px 11px}
-  .print-kpi small{display:block;font-size:9.5px;color:var(--muted);font-weight:800;text-transform:uppercase;letter-spacing:.3px;margin-bottom:4px}
-  .print-kpi strong{font-size:17px;color:var(--navy);display:block;line-height:1.2}
-  .print-kpi span{font-size:9.5px;color:var(--muted)}
-  .print-kpi-progress{display:flex;align-items:center;gap:9px;padding:7px 10px}
-  .print-kpi-progress svg{width:48px;height:48px;flex:0 0 48px}
-  .print-kpi-progress small{margin-bottom:2px}
-  .print-kpi-progress strong{font-size:18px}
-  .print-charts{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:0 0 18px}
-  .print-chart-box{border:1px solid var(--border);border-radius:8px;padding:10px 12px}
-  .print-chart-title{font-size:10.5px;font-weight:800;color:var(--navy);margin-bottom:6px}
-  .print-legend{display:flex;gap:12px;margin-top:4px;font-size:9.5px;color:var(--muted)}
-  .print-legend span{display:inline-flex;align-items:center;gap:4px}
-  .print-legend i{width:7px;height:7px;border-radius:2px;display:inline-block}
-  .print-stage-gauges{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;min-height:210px;margin-top:2px}
-  .print-stage-gauge{display:flex;align-items:center;justify-content:center;gap:10px;min-width:0;padding:10px 8px}
-  .print-stage-gauge:nth-child(odd){border-right:1px solid #edf1f6}
-  .print-stage-gauge:nth-child(-n+2){border-bottom:1px solid #edf1f6}
-  .print-stage-gauge svg{width:72px;height:72px;flex:0 0 72px}
-  .print-stage-gauge-label{font-size:9.5px;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:.25px;white-space:nowrap}
-  .print-stage-gauge-value{font-size:18px;line-height:1.05;font-weight:800;color:var(--navy);margin-top:3px;font-variant-numeric:tabular-nums}
-  .print-stage-gauge-hours{font-size:9.5px;color:var(--muted);margin-top:3px;white-space:nowrap}
-  table.print-table{width:100%;border-collapse:collapse;margin:14px 0 22px;font-size:11px}
-  table.print-table th, table.print-table td{border:1px solid var(--border);padding:6px 8px;text-align:center}
-  table.print-table th{background:#eef1f5;color:var(--navy);font-size:11px;font-weight:800;text-transform:uppercase}
-  .print-visit{border-top:1px solid var(--border);padding:12px 0}
-  .print-visit h3{margin:0 0 4px;font-size:13px;color:var(--navy)}
-  .print-visit-meta{font-size:11px;color:var(--muted);margin-bottom:8px}
-  .print-visit p{font-size:12px;line-height:1.6;margin:0 0 8px;color:#222}
-  .print-stage-section{margin:0 0 18px}
-  .print-section-title{font-size:11px;font-weight:800;color:var(--navy);text-transform:uppercase;letter-spacing:.3px;margin:0 0 8px}
-  .print-stage-grid{display:grid;grid-template-columns:1fr 1fr;gap:9px}
-  .print-stage-card{border:1px solid var(--border);border-radius:8px;padding:9px 10px;break-inside:avoid}
-  .print-stage-card h3{font-size:11px;color:var(--navy);margin:0 0 5px}
-  .print-stage-metrics{font-size:10px;color:var(--muted);margin-bottom:6px}
-  .print-deliverables{margin:6px 0 0;padding-left:16px;font-size:10px;line-height:1.45}
-  .print-deliverables li.done{color:var(--green)}
-  .print-deliverables li.pending{color:#475569}
-  .print-footer{margin-top:18px;font-size:10.5px;color:var(--muted);text-align:right}
+  .wrap{margin:0;padding:0;max-width:none}
 }
 #print-report{display:none}
 
@@ -431,6 +385,7 @@ h1{margin:0;font-size:22px;font-weight:800}
 .plan-summary{margin-top:10px;font-size:12px;color:var(--muted)}
 .plan-alert{color:var(--amber);font-weight:700;margin-left:8px}
 </style>
+<link rel="stylesheet" href="js/relatorios-visitas.css">
 </head>
 <body>
 <div class="wrap">
@@ -474,7 +429,8 @@ h1{margin:0;font-size:22px;font-weight:800}
         <option value="EPP">EPP — Empresa de Pequeno Porte (106h)</option>
         <option value="DEMAIS">Demais portes (116h)</option>
       </select>
-      <button class="btn" id="btn-emitir">Emitir relatório das visitas</button>
+      <button class="btn" id="btn-rel-visitas" title="Imprime o relatório das visitas efetivamente realizadas (A4 paisagem)">📄 Relatório de visitas</button>
+      <button class="btn" id="btn-rel-planejamento" title="Imprime o cronograma de visitas planejadas (A4 paisagem)">📅 Planejamento de visitas</button>
     </div>
   </header>
 
@@ -765,39 +721,7 @@ h1{margin:0;font-size:22px;font-weight:800}
     <div id="archive-list"></div>
   </div>
 
-  <div id="print-report">
-    <div class="print-header">
-      <img src="assets/logo-senai.png" class="senai" alt="SENAI">
-      <div class="print-title">
-        <h1 id="print-h1">—</h1>
-        <div class="sub" id="print-title-sub"></div>
-      </div>
-      <img src="assets/logo-bp.png" class="bmp hidden" id="print-logo-bp" alt="Brasil Mais Produtivo">
-      <img src="assets/logo-mover.jpg" class="bmp hidden" id="print-logo-mover" alt="MOVER Hands-On">
-    </div>
-    <div class="print-kpis" id="print-kpis"></div>
-    <div class="print-charts">
-      <div class="print-chart-box">
-        <div class="print-chart-title">Horas previstas x realizadas por fase</div>
-        <div id="print-chart-stages"></div>
-        <div class="print-legend"><span><i style="background:#d9e2ec"></i>Previsto</span><span><i style="background:#2f75b5"></i>Realizado</span></div>
-      </div>
-      <div class="print-chart-box">
-        <div class="print-chart-title">Progresso por fase</div>
-        <div id="print-chart-stage-progress"></div>
-      </div>
-    </div>
-    <div class="print-stage-section">
-      <div class="print-section-title">Resumo das fases</div>
-      <div class="print-stage-grid" id="print-stage-summary"></div>
-    </div>
-    <table class="print-table">
-      <thead><tr><th>Nº</th><th>Data</th><th>Horário</th><th>Horas</th><th>Acumulado</th><th>% do total</th><th>Alocação</th><th>Responsável</th></tr></thead>
-      <tbody id="print-table-body"></tbody>
-    </table>
-    <div id="print-visits"></div>
-    <div class="print-footer">Relatório emitido automaticamente a partir do painel de acompanhamento da assessoria.</div>
-  </div>
+  <div id="print-report"></div>
 
 </div>
 
@@ -808,6 +732,7 @@ import { sb } from './js/supabase-client.js';
 import { requireSession, logout } from './js/session.js';
 import { STAGE_DEFINITIONS, PROJECT_SCHEMA_VERSION, applyPorteHours, computeFasePrevisoes, PRAZO_APONTAMENTO_DIAS, PRAZO_ENCERRAMENTO_DIAS, PROGRAM_CONFIG, defaultStateMover, moverTemDadosLegados } from './js/stage-template.js';
 import { classificarSelecao, criarEntradasPlanejadas, removerPlanejadasNaoRealizadas, resumoPorConsultor, somaHoras } from './js/planejamento.js';
+import { htmlRelatorioRealizadas, htmlRelatorioPlanejamento, estiloPagina } from './js/relatorios-visitas.js';
 import { WEEKDAY_LABELS, MONTH_NAMES, todayISO, fmtDateBR, buildMonthGrid, parseBRDateToISO, nationalHolidayMap, addDaysISO, diffDaysISO } from './js/calendar-utils.js';
 import { showActionPanel } from './js/action-panel.js';
 
@@ -2565,129 +2490,31 @@ function renderAll(){
   saveState();
 }
 
-function buildPrintKPIs(){
-  const {totalReal, totalSaldo, totalPct} = computeTotals();
-  const curId = currentEtapaId();
-  const curEtapa = etapaObj(curId);
-  const lv = lastVisit();
-  const statusAtual = lv ? (lv.status || (curEtapa && curEtapa.status)) : (curEtapa ? curEtapa.status : 'Não iniciado');
-  const radius = 18;
-  const circumference = 2*Math.PI*radius;
-  const offset = circumference*(1-Math.max(0,Math.min(1,totalPct)));
-  return `
-    <div class="print-kpi print-kpi-progress">
-      <svg viewBox="0 0 48 48" role="img" aria-label="Progresso geral: ${fmtPct(totalPct)}%">
-        <circle cx="24" cy="24" r="${radius}" fill="none" stroke="#e5ebf3" stroke-width="6"/>
-        <circle cx="24" cy="24" r="${radius}" fill="none" stroke="#4b78b8" stroke-width="6" stroke-linecap="round"
-          stroke-dasharray="${circumference.toFixed(2)}" stroke-dashoffset="${offset.toFixed(2)}" transform="rotate(-90 24 24)"/>
-      </svg>
-      <div><small>PROGRESSO GERAL</small><strong>${fmtPct(totalPct)}%</strong></div>
-    </div>
-    <div class="print-kpi"><small>HORAS REALIZADAS</small><strong>${totalReal}h</strong><span>de ${state.totalPrevisto}h · saldo ${totalSaldo}h</span></div>
-    <div class="print-kpi"><small>ETAPA ATUAL</small><strong>${curEtapa ? curEtapa.curto : curId}</strong><span>${curEtapa ? etapaTitulo(curEtapa) : ''}</span></div>
-    <div class="print-kpi"><small>STATUS</small><strong style="font-size:13px">${statusAtual}</strong></div>
-  `;
+// Relatórios impressos (A4 paisagem, várias páginas) — só leitura, montados em
+// js/relatorios-visitas.js a partir do state já carregado. O tamanho da página e
+// o rodapé paginado são injetados só durante a impressão e removidos depois.
+function contextoRelatorio(){
+  return {
+    assessoria: assessoriaRow,
+    ownerId: assessoriaRow.owner_id,
+    equipeIds: [assessoriaRow.owner_id, ...colaboradoresDaAssessoria],
+    nome: nomeDoConsultor,
+    hojeISO: todayISO(),
+    incluirEntregaveis: Boolean(state.printSettings && state.printSettings.includeDeliverables)
+  };
 }
-
-function buildStageBarChartSVG(){
-  const w = 420, h = 210, padL = 34, padB = 26, padT = 14, padR = 8;
-  const chartW = w - padL - padR, chartH = h - padT - padB;
-  const rawMax = Math.max(...state.etapas.map(e => e.prev), 1);
-  const maxVal = rawMax * 1.15;
-  const n = state.etapas.length;
-  const groupW = chartW / n;
-  const barW = groupW * 0.30;
-  const gap = groupW * 0.08;
-  let grid = '', bars = '', labels = '';
-  const steps = 4;
-  for(let i = 0; i <= steps; i++){
-    const val = (maxVal/steps)*i;
-    const y = padT + chartH - (val/maxVal)*chartH;
-    grid += `<line x1="${padL}" y1="${y.toFixed(1)}" x2="${padL+chartW}" y2="${y.toFixed(1)}" stroke="#e5ebf3" stroke-width="1"/>`;
-    grid += `<text x="${padL-6}" y="${(y+3).toFixed(1)}" font-size="8" fill="#64748b" text-anchor="end">${Math.round(val)}</text>`;
-  }
-  state.etapas.forEach((e,i) => {
-    const groupX = padL + i*groupW;
-    const prevH = (e.prev/maxVal)*chartH;
-    const realH = (e.real/maxVal)*chartH;
-    const xPrev = groupX + gap;
-    const xReal = xPrev + barW + gap*0.6;
-    bars += `<rect x="${xPrev.toFixed(1)}" y="${(padT+chartH-prevH).toFixed(1)}" width="${barW.toFixed(1)}" height="${prevH.toFixed(1)}" fill="#d9e2ec"/>`;
-    bars += `<rect x="${xReal.toFixed(1)}" y="${(padT+chartH-realH).toFixed(1)}" width="${barW.toFixed(1)}" height="${realH.toFixed(1)}" fill="#2f75b5"/>`;
-    labels += `<text x="${(groupX+groupW/2).toFixed(1)}" y="${padT+chartH+15}" font-size="9" fill="#17365d" text-anchor="middle" font-weight="700">${escapeHtml(e.curto.replace('Fase ', 'F'))}</text>`;
-  });
-  return `<svg viewBox="0 0 ${w} ${h}" width="100%" height="${h}" xmlns="http://www.w3.org/2000/svg">
-      ${grid}
-      <line x1="${padL}" y1="${padT+chartH}" x2="${padL+chartW}" y2="${padT+chartH}" stroke="#17365d" stroke-width="1.2"/>
-      ${bars}${labels}
-    </svg>`;
-}
-
-function buildStageProgressGauges(){
-  const radius = 26;
-  const circumference = 2*Math.PI*radius;
-  return `<div class="print-stage-gauges">${state.etapas.map(e => {
-    const pct = e.prev > 0 ? e.real/e.prev : 0;
-    const clamped = Math.max(0,Math.min(1,pct));
-    const offset = circumference*(1-clamped);
-    return `<div class="print-stage-gauge">
-        <svg viewBox="0 0 64 64" role="img" aria-label="${escapeAttr(e.curto)}: ${fmtPct(pct)}%">
-          <circle cx="32" cy="32" r="${radius}" fill="none" stroke="#e5ebf3" stroke-width="7"/>
-          <circle cx="32" cy="32" r="${radius}" fill="none" stroke="#4b78b8" stroke-width="7" stroke-linecap="round"
-            stroke-dasharray="${circumference.toFixed(2)}" stroke-dashoffset="${offset.toFixed(2)}" transform="rotate(-90 32 32)"/>
-        </svg>
-        <div>
-          <div class="print-stage-gauge-label">${escapeHtml(e.curto)}</div>
-          <div class="print-stage-gauge-value">${fmtPct(pct)}%</div>
-          <div class="print-stage-gauge-hours">${e.real}h de ${e.prev}h</div>
-        </div>
-      </div>`;
-  }).join('')}</div>`;
-}
-
-function renderPrint(){
-  document.getElementById('print-h1').textContent = assessoriaRow.nome;
-  document.getElementById('print-title-sub').textContent =
-    `${assessoriaRow.proposta ? 'Proposta nº ' + assessoriaRow.proposta + ' · ' : ''}${programaEhBP() && assessoriaRow.porte ? 'Porte ' + assessoriaRow.porte + ' · ' : ''}Carga horária total ${state.totalPrevisto}h · Emitido em ${fmtDateBR(new Date().toISOString().slice(0,10))}`;
-  document.getElementById('print-kpis').innerHTML = buildPrintKPIs();
-  document.getElementById('print-chart-stages').innerHTML = buildStageBarChartSVG();
-  document.getElementById('print-chart-stage-progress').innerHTML = buildStageProgressGauges();
-  document.getElementById('print-logo-bp').classList.toggle('hidden', !programaEhBP());
-  document.getElementById('print-logo-mover').classList.toggle('hidden', !programaEhMover());
-  const includeDeliverables = Boolean(state.printSettings && state.printSettings.includeDeliverables);
-  document.getElementById('print-stage-summary').innerHTML = state.etapas.map(e => {
-    const hoursPct = e.prev > 0 ? e.real/e.prev : 0;
-    const stats = getDeliverableStats(e);
-    const details = includeDeliverables ? `<ul class="print-deliverables">${stats.items.map(d => {
-      const label = `${d.item ? d.item+' — ' : ''}${d.label || 'Ferramenta ainda não nomeada'}`;
-      return `<li class="${d.done ? 'done' : 'pending'}">${d.done ? 'Concluído' : 'Pendente'} · ${d.required ? 'Obrigatório' : 'Opcional'} · ${escapeHtml(label)}</li>`;
-    }).join('')}</ul>` : '';
-    return `<div class="print-stage-card">
-        <h3>${escapeHtml(e.nome)}</h3>
-        <div class="print-stage-metrics">Horas: ${e.real}h de ${e.prev}h (${fmtPct(hoursPct)}%) · Entregáveis: ${stats.done} de ${stats.total} (${fmtPct(stats.pct)}%)</div>
-        ${details}
-      </div>`;
-  }).join('');
-  let running = 0;
-  const tbody = document.getElementById('print-table-body');
-  tbody.innerHTML = state.visitas.map(v => {
-    running += Number(v.horasNoDia);
-    const pct = state.totalPrevisto > 0 ? running / state.totalPrevisto : 0;
-    return `<tr><td>${String(v.n).padStart(2,'0')}</td><td>${fmtDateBR(v.dataISO)}</td>
-        <td>${v.inicio||'—'}–${v.fim||'—'}</td><td>${v.horasNoDia}h</td><td>${running}h</td>
-        <td>${fmtPct(pct)}%</td><td>${escapeHtml(etapaAllocationJoined(v))}</td><td>SENAI</td></tr>`;
-  }).join('');
-  running = 0;
-  const blocks = document.getElementById('print-visits');
-  blocks.innerHTML = state.visitas.map(v => {
-    running += Number(v.horasNoDia);
-    const paras = v.resumo.map(p => `<p>${escapeHtml(p)}</p>`).join('');
-    return `<div class="print-visit">
-        <h3>VISITA ${String(v.n).padStart(2,'0')} — ${fmtDateBR(v.dataISO)}</h3>
-        <div class="print-visit-meta">${v.inicio||'—'}–${v.fim||'—'} · ${v.horasNoDia}h no dia · acumulado ${running}h de ${state.totalPrevisto}h · ${escapeHtml(etapaAllocationJoined(v))}</div>
-        ${paras}
-      </div>`;
-  }).join('');
+function emitirRelatorio(tipo){
+  const ctx = contextoRelatorio();
+  const titulo = tipo === 'planejamento' ? 'Planejamento de visitas' : 'Relatório de visitas realizadas';
+  const html = tipo === 'planejamento' ? htmlRelatorioPlanejamento(state, ctx) : htmlRelatorioRealizadas(state, ctx);
+  document.getElementById('print-report').innerHTML = html;
+  const st = document.createElement('style');
+  st.id = 'rv-page-style';
+  st.textContent = estiloPagina(titulo, ctx);
+  document.head.appendChild(st);
+  const limpar = () => { st.remove(); window.removeEventListener('afterprint', limpar); };
+  window.addEventListener('afterprint', limpar);
+  window.print();
 }
 
 function applyHeaderInfo(){
@@ -3160,11 +2987,11 @@ document.getElementById('print-deliverables-toggle').addEventListener('change', 
   state.printSettings.includeDeliverables = this.checked;
   saveState();
 });
-document.getElementById('btn-emitir').addEventListener('click', () => {
+document.getElementById('btn-rel-visitas').addEventListener('click', () => {
   state.printSettings.includeDeliverables = document.getElementById('print-deliverables-toggle').checked;
-  renderPrint();
-  window.print();
+  emitirRelatorio('realizadas');
 });
+document.getElementById('btn-rel-planejamento').addEventListener('click', () => emitirRelatorio('planejamento'));
 document.getElementById('visit-form').addEventListener('submit', (ev) => {
   ev.preventDefault();
   if(!isOwner) return;
