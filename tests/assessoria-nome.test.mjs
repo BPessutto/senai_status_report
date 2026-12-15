@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { nomeAutomatico, nomeAposEdicao, prefixoDoPrograma } from '../js/assessoria-nome.js';
+import { nomeAutomatico, nomeAposEdicao, prefixoDoPrograma, ehNomeAutomatico } from '../js/assessoria-nome.js';
 
 test('prefixos por programa', () => {
   assert.equal(prefixoDoPrograma('BP'), 'Brasil + Produtivo');
@@ -34,4 +34,21 @@ test('empresa vazia antes/depois', () => {
   assert.equal(nomeAposEdicao({ nome: 'Brasil + Produtivo', cliente_nome: null, programa: 'BP' }, 'Nova'), 'Brasil + Produtivo - Nova');
   assert.equal(nomeAposEdicao({ nome: 'Brasil + Produtivo - A', cliente_nome: 'A', programa: 'BP' }, ''), 'Brasil + Produtivo');
   assert.equal(nomeAutomatico('MOVER', ''), 'MOVER Hands-On');
+});
+
+test('título antigo GENERICA com empresa já trocada para MC Freios: próxima troca corrige', () => {
+  const a = { nome: 'Brasil + Produtivo - GENERICA', cliente_nome: 'MC Freios - Molina', programa: 'BP' };
+  assert.equal(nomeAposEdicao(a, 'MC Freios - Molina Ltda'), 'Brasil + Produtivo - MC Freios - Molina Ltda');
+  assert.equal(nomeAposEdicao(a, 'MC Freios'), 'Brasil + Produtivo - MC Freios');
+});
+test('empresa igual (só município/proposta) não renomeia nem título defasado', () => {
+  const a = { nome: 'Brasil + Produtivo - GENERICA', cliente_nome: 'MC Freios - Molina', programa: 'BP' };
+  assert.equal(nomeAposEdicao(a, 'MC Freios - Molina'), null);
+});
+test('MOVER defasado também é corrigido; título personalizado nunca', () => {
+  assert.equal(nomeAposEdicao({ nome: 'MOVER Hands-On - VELHA', cliente_nome: 'NOVA', programa: 'MOVER' }, 'NOVA 2'), 'MOVER Hands-On - NOVA 2');
+  assert.equal(nomeAposEdicao({ nome: 'Piloto VR', cliente_nome: 'A', programa: 'BP' }, 'B'), null);
+  assert.equal(ehNomeAutomatico('BP', 'Brasil + Produtivo'), true);
+  assert.equal(ehNomeAutomatico('BP', 'Brasil + Produtivos X'), false);
+  assert.equal(ehNomeAutomatico('MOVER', 'Brasil + Produtivo - X'), false);
 });
